@@ -360,4 +360,55 @@
             </Trigger>
         </Style.Triggers>
     </Style>
+    <Style x:Key="MicroWidgetSurface" TargetType="Border">
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Padding" Value="4,2"/>
+        <Setter Property="Background" Value="{StaticResource BrushBg}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsGraphiteStyle}" Value="True">
+                <Setter Property="Background" Value="{StaticResource GraphiteBackdrop}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsColorStyle}" Value="True">
+                <Setter Property="Background" Value="{StaticResource ColorWindowBackground}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Constructor.MicroTransparent}" Value="True">
+                <!-- A nearly transparent surface remains draggable in a layered window. -->
+                <Setter Property="Background" Value="#01000000"/>
+                <Setter Property="Effect">
+                    <Setter.Value>
+                        <DropShadowEffect Color="Black" ShadowDepth="0" BlurRadius="4" Opacity="0.8"/>
+                    </Setter.Value>
+                </Setter>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+
+    <Style x:Key="CompactCardSurface" TargetType="Border">
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Background" Value="#0B0B0B"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsGraphiteStyle}" Value="True">
+                <Setter Property="Background" Value="#B9272727"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsColorStyle}" Value="True">
+                <Setter Property="Background" Value="#CC191919"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <DataTemplate x:Key="UpdatePromptTemplate">
+        <Border Background="#303132" BorderBrush="#555657" BorderThickness="1" CornerRadius="6"
+                Padding="12,9">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0"
+                            Visibility="{Binding IsUpdating, Converter={StaticResource InverseBoolToVis}}">
+                    <Button Content="Позже" Command="{Binding PostponeUpdateCommand}" Style="{StaticResource MinimalButton}" Padding="8,4" Margin="0,0,5,0"/>
+                    <Button Content="Да" Command="{Binding ApplyUpdateCommand}" Style="{StaticResource AccentButton}" Padding="9,4"/>
+                </StackPanel>
+                <TextBlock Text="{Binding UpdatePromptText}" Foreground="{StaticResource WhiteInk}"
+                           FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </DockPanel>
+        </Border>
+    </DataTemplate>
 </ResourceDictionary>

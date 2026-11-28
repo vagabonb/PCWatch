@@ -17,9 +17,3 @@ public sealed class TaskbarMetricSettings
     public string ValueColor { get; set; } = string.Empty;
     public string TemperatureColor { get; set; } = string.Empty;
 }
-
-public sealed class CompactGraphSetting
-{
-    public string Id { get; set; } = string.Empty;
-    public bool Enabled { get; set; }
-}

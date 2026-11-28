@@ -76,12 +76,6 @@ public class AppSettings
     public bool ShowMicroVram { get; set; } = false;
     public bool ShowMicroCpuTemp { get; set; } = true;
     public bool ShowMicroGpuTemp { get; set; } = true;
-    public bool ShowCompactCpu { get; set; } = true;
-    public bool ShowCompactGpu { get; set; } = true;
-    public bool ShowCompactRam { get; set; } = true;
-    public bool ShowCompactVram { get; set; } = true;
-    public bool ShowCompactCpuTemp { get; set; } = true;
-    public bool ShowCompactGpuTemp { get; set; } = true;
 
     public bool ShowTaskbarDisk { get; set; }
     public bool ShowTaskbarNetwork { get; set; }
@@ -91,16 +85,42 @@ public class AppSettings
     public bool ShowMicroDisk { get; set; }
     public bool ShowMicroNetwork { get; set; }
     public bool ShowMicroUptime { get; set; }
-    public bool ShowCompactDisk { get; set; }
-    public bool ShowCompactNetwork { get; set; }
-    public bool ShowCompactUptime { get; set; }
+    public bool ShowMicroPower { get; set; }
+    public bool ShowMicroBatteryRuntime { get; set; }
 
     public string DisplayMetricOrder { get; set; } = "CPU,GPU,RAM,VRAM";
     public TaskbarAppearanceSettings TaskbarAppearance { get; set; } = new();
-    public List<CompactGraphSetting>? CompactGraphs { get; set; }
+    public bool TaskbarAlwaysOnTop { get; set; }
+    public bool MicroAlwaysOnTop { get; set; }
+    public bool MicroTransparent { get; set; }
+    public bool CompactAlwaysOnTop { get; set; }
+    public bool NotchAlwaysOnTop { get; set; }
 
     public string ActiveProfileId { get; set; } = "auto";
     public string CoolingType { get; set; } = "auto";
     public List<RenderProfile> Profiles { get; set; } = RenderProfile.GetDefaultProfiles();
     public List<LaunchProfile> LaunchProfiles { get; set; } = new();
+
+    public static AppSettings CreateDefault() => new()
+    {
+        Appearance = "Color",
+        IsNavigationCollapsed = true,
+        NotchLayout = NotchLayout.Island,
+        ShowMicroVram = true,
+        ShowMicroUptime = true,
+        ShowMicroPower = true,
+        MicroAlwaysOnTop = true,
+        CompactAlwaysOnTop = true,
+        TaskbarAppearance = new TaskbarAppearanceSettings
+        {
+            Order = "CPU,GPU,RAM,VRAM,DISK,NET,UPTIME,BAT,PWR",
+            BlockGap = 7,
+            ValueGap = 5,
+            Metrics = new Dictionary<string, TaskbarMetricSettings>
+            {
+                ["CPU"] = new() { LabelColor = "#FFFFFF" },
+                ["GPU"] = new() { LabelColor = "#FFFFFF" }
+            }
+        }
+    };
 }

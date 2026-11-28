@@ -90,10 +90,8 @@
                 <StackPanel Grid.Column="4" AutomationProperties.Name="RAM">
                     <TextBlock Text="RAM" Style="{StaticResource SectionLabel}" ToolTip="Оперативная память"/>
                     <TextBlock Text="{Binding RamPercentValue, StringFormat={}{0:F0}%}" Style="{StaticResource OverviewValue}"/>
-                    <Grid Width="112" HorizontalAlignment="Left" Margin="0,7,0,10" Height="32" ClipToBounds="True" IsHitTestVisible="False">
-                        <Border Height="1" VerticalAlignment="Bottom" Background="{StaticResource Hairline}"/>
-                        <ctrl:MetricSparkline Capacity="40" Points="{Binding DataContext.SessionMetrics.Ram, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                    </Grid>
+                    <ctrl:MiniBarGauge Value="{Binding RamPercentValue}" MaxValue="100" Height="2"
+                                       Width="112" Margin="0,22,0,25" HorizontalAlignment="Left"/>
                     <WrapPanel>
                         <TextBlock Text="{Binding RamCapacityDisplay}" ToolTip="Занято / всего" Style="{StaticResource OverviewDetail}"/>
                     </WrapPanel>
@@ -102,10 +100,8 @@
                 <StackPanel Grid.Column="6" AutomationProperties.Name="VRAM">
                     <TextBlock Text="VRAM" Style="{StaticResource SectionLabel}" ToolTip="Видеопамять"/>
                     <TextBlock Text="{Binding VramPercentValue, StringFormat={}{0:F0}%}" Style="{StaticResource OverviewValue}"/>
-                    <Grid Width="112" HorizontalAlignment="Left" Margin="0,7,0,10" Height="32" ClipToBounds="True" IsHitTestVisible="False">
-                        <Border Height="1" VerticalAlignment="Bottom" Background="{StaticResource Hairline}"/>
-                        <ctrl:MetricSparkline Capacity="40" Points="{Binding DataContext.SessionMetrics.Vram, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                    </Grid>
+                    <ctrl:MiniBarGauge Value="{Binding VramPercentValue}" MaxValue="100" Height="2"
+                                       Width="112" Margin="0,22,0,25" HorizontalAlignment="Left"/>
                     <WrapPanel>
                         <TextBlock Text="{Binding VramCapacityDisplay}" ToolTip="Занято / всего" Style="{StaticResource OverviewDetail}"/>
                     </WrapPanel>

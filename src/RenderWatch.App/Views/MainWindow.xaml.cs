@@ -4,8 +4,9 @@ using System.ComponentModel;
 using RenderWatch.Core.Models;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Threading;
+using RenderWatch.App.Services;
 using RenderWatch.App.Tray;
 using RenderWatch.App.ViewModels;
 
@@ -43,8 +44,7 @@ public partial class MainWindow : Window
 
     private bool _closingAfterSave;
     private bool _savingBeforeClose;
-    private const double CompactWindowWidth = 350;
-    private Point _compactDragStart;
+    private readonly DispatcherTimer _floatingPinTimer;
 
     public MainWindow(MainViewModel viewModel)
     {
@@ -52,14 +52,17 @@ public partial class MainWindow : Window
         _viewModel = viewModel;
         DataContext = _viewModel;
         Loaded += (_, _) => RestoreWindowLayout();
+        _floatingPinTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(400)
+        };
+        _floatingPinTimer.Tick += (_, _) => RaisePinnedWindow();
+        IsVisibleChanged += (_, _) => UpdateFloatingPin();
         _viewModel.Constructor.PropertyChanged += (_, e) =>
         {
-            if (_viewModel.IsCompactMode &&
-                (string.IsNullOrEmpty(e.PropertyName) ||
-                 e.PropertyName == nameof(DisplayConstructorViewModel.ActiveCompactGraphs)))
-            {
-                UpdateCompactSize();
-            }
+            if (string.IsNullOrEmpty(e.PropertyName) ||
+                e.PropertyName is nameof(DisplayConstructorViewModel.CompactAlwaysOnTop) or nameof(DisplayConstructorViewModel.MicroAlwaysOnTop))
+                UpdateFloatingPin();
         };
 
         _viewModel.PropertyChanged += (_, e) =>
@@ -71,13 +74,6 @@ public partial class MainWindow : Window
             else if (e.PropertyName == nameof(MainViewModel.IsCompactMode))
             {
                 ApplyCompactMode(_viewModel.IsCompactMode);
-            }
-            else if (e.PropertyName == nameof(MainViewModel.IsCompactTopmost))
-            {
-                if (_viewModel.IsCompactMode)
-                {
-                    Topmost = _viewModel.IsCompactTopmost;
-                }
             }
         };
     }
@@ -150,7 +146,9 @@ public partial class MainWindow : Window
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     }
 
-    private void OnCloseClicked(object sender, RoutedEventArgs e)
+    private void OnCloseClicked(object sender, RoutedEventArgs e) => CloseOrHide();
+
+    private void CloseOrHide()
     {
         if (_viewModel.Settings.CloseToTray)
         {
@@ -167,51 +165,6 @@ public partial class MainWindow : Window
         _viewModel.IsCompactMode = !_viewModel.IsCompactMode;
     }
 
-    private void OnCompactHeaderMouseDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ChangedButton != MouseButton.Left) return;
-        if (e.ClickCount == 2)
-        {
-            _viewModel.IsCompactMode = false;
-            e.Handled = true;
-            return;
-        }
-        _compactDragStart = e.GetPosition(this);
-    }
-
-    private void OnCompactHeaderMouseMove(object sender, MouseEventArgs e)
-    {
-        if (e.LeftButton != MouseButtonState.Pressed) return;
-        Point current = e.GetPosition(this);
-        if (Math.Abs(current.X - _compactDragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
-            Math.Abs(current.Y - _compactDragStart.Y) < SystemParameters.MinimumVerticalDragDistance) return;
-        try { DragMove(); } catch (InvalidOperationException) { }
-    }
-
-    private void OnCompactContentMouseDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ChangedButton == MouseButton.Left && e.ClickCount == 2)
-        {
-            _viewModel.IsCompactMode = false;
-            e.Handled = true;
-        }
-    }
-
-    private void UpdateCompactSize()
-    {
-        int count = _viewModel.Constructor.ActiveCompactGraphs.Count;
-        Width = Math.Clamp(CompactWindowWidth, MinWidth,
-            Math.Max(MinWidth, SystemParameters.WorkArea.Width));
-        Height = Math.Clamp(count * CompactChartStrip.TileHeight + 38, MinHeight,
-            Math.Max(MinHeight, SystemParameters.WorkArea.Height));
-        if (double.IsFinite(Top))
-            Top = ClampCompactTop(Top);
-    }
-
-    private double ClampCompactTop(double top) => Math.Clamp(top, SystemParameters.VirtualScreenTop,
-        Math.Max(SystemParameters.VirtualScreenTop,
-            SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - Height));
-
     private WindowPlacement CapturePlacement()
     {
         var bounds = WindowState == WindowState.Normal
@@ -226,67 +179,83 @@ public partial class MainWindow : Window
         };
     }
 
-    private void StoreWindowLayout(bool compact)
+    private void StoreMainWindowLayout()
     {
         var layout = _viewModel.GetWindowLayout();
-        if (compact)
-        {
-            layout.Compact = CapturePlacement();
-        }
-        else
-        {
-            layout.Main = CapturePlacement();
-            layout.IsMainMaximized = WindowState == WindowState.Maximized;
-        }
+        layout.Main = CapturePlacement();
+        layout.IsMainMaximized = WindowState == WindowState.Maximized;
     }
 
     private void RestoreWindowLayout()
     {
         var layout = _viewModel.GetWindowLayout();
-        var compact = _viewModel.IsCompactMode;
-        var placement = compact ? layout.Compact : layout.Main;
-        var chrome = System.Windows.Shell.WindowChrome.GetWindowChrome(this);
-        if (chrome != null)
-        {
-            chrome.CaptionHeight = compact ? 0 : 38;
-            chrome.ResizeBorderThickness = new Thickness(compact ? 0 : 6);
-        }
+        var placement = layout.Main;
 
         if (WindowState == WindowState.Maximized) WindowState = WindowState.Normal;
-        ResizeMode = compact ? ResizeMode.NoResize : ResizeMode.CanResize;
-        Topmost = compact && _viewModel.IsCompactTopmost;
-        MinWidth = compact ? 180 : 900;
-        MinHeight = compact ? 110 : 600;
-
-        if (compact)
-        {
-            UpdateCompactSize();
-        }
-        else
-        {
-            Width = placement != null && double.IsFinite(placement.Width)
-                ? Math.Max(MinWidth, placement.Width) : (_viewModel.UsesBlackLayout ? 1180 : 1220);
-            Height = placement != null && double.IsFinite(placement.Height)
-                ? Math.Max(MinHeight, placement.Height) : (_viewModel.UsesBlackLayout ? 780 : 800);
-        }
-
+        Width = placement != null && double.IsFinite(placement.Width)
+            ? Math.Max(MinWidth, placement.Width) : (_viewModel.UsesBlackLayout ? 1180 : 1220);
+        Height = placement != null && double.IsFinite(placement.Height)
+            ? Math.Max(MinHeight, placement.Height) : (_viewModel.UsesBlackLayout ? 780 : 800);
         if (placement != null && double.IsFinite(placement.Left) && double.IsFinite(placement.Top))
         {
             WindowStartupLocation = WindowStartupLocation.Manual;
             Left = Math.Clamp(placement.Left, SystemParameters.VirtualScreenLeft - Width + 80,
                 SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 80);
-            Top = compact ? ClampCompactTop(placement.Top) : Math.Clamp(placement.Top, SystemParameters.VirtualScreenTop,
+            Top = Math.Clamp(placement.Top, SystemParameters.VirtualScreenTop,
                 SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 38);
         }
 
-        if (!compact && layout.IsMainMaximized) WindowState = WindowState.Maximized;
+        if (layout.IsMainMaximized) WindowState = WindowState.Maximized;
     }
 
     private void ApplyCompactMode(bool compact)
     {
-        StoreWindowLayout(!compact);
-        RestoreWindowLayout();
+        if (compact)
+        {
+            StoreMainWindowLayout();
+            ShowCompactWindow();
+        }
+        else if (_compactWindow is { IsVisible: true })
+        {
+            HideCompactWindow();
+            Show();
+            Activate();
+        }
+        UpdateFloatingPin();
         _ = _viewModel.SaveWindowLayoutAsync();
+    }
+
+    private void ShowCompactWindow()
+    {
+        if (_compactWindow is { IsVisible: true })
+        {
+            if (_compactWindow.WindowState == WindowState.Minimized) _compactWindow.WindowState = WindowState.Normal;
+            _compactWindow.Activate();
+            return;
+        }
+
+        var layout = _viewModel.GetWindowLayout();
+        if (_compactWindow == null)
+        {
+            _compactWindow = new CompactWindow(_viewModel, CloseOrHide);
+            _compactWindow.StateChanged += (_, _) => UpdateFloatingPin();
+        }
+        Hide();
+        _compactWindow.ShowAt(layout.Main ?? CapturePlacement(), layout.Compact);
+        UpdateFloatingPin();
+    }
+
+    private void HideCompactWindow()
+    {
+        if (_compactWindow is not { IsVisible: true }) return;
+        _viewModel.GetWindowLayout().Compact = _compactWindow.CapturePlacement();
+        _compactWindow.Hide();
+    }
+
+    private void EndCompactMode()
+    {
+        HideCompactWindow();
+        _viewModel.IsCompactMode = false;
     }
 
     protected override async void OnClosing(CancelEventArgs e)
@@ -297,7 +266,8 @@ public partial class MainWindow : Window
         if (_savingBeforeClose) return;
         _savingBeforeClose = true;
 
-        StoreWindowLayout(_viewModel.IsCompactMode);
+        if (_compactWindow is { IsVisible: true }) _viewModel.GetWindowLayout().Compact = _compactWindow.CapturePlacement();
+        else StoreMainWindowLayout();
         try
         {
             await _viewModel.SaveWindowLayoutAsync();
@@ -306,10 +276,12 @@ public partial class MainWindow : Window
         {
             System.Diagnostics.Debug.WriteLine(exception);
         }
+        _floatingPinTimer.Stop();
         _closingAfterSave = true;
         _ = Dispatcher.BeginInvoke(new Action(Close));
     }
 
+    private CompactWindow? _compactWindow;
     private MicroWindow? _microWindow;
     private TaskbarStripWindow? _taskbarStripWindow;
     private NotchWindow? _notchWindow;
@@ -333,6 +305,7 @@ public partial class MainWindow : Window
 
     public void MinimizeToNotch()
     {
+        EndCompactMode();
         _microWindow?.Hide();
         _taskbarStripWindow?.Stop();
         _viewModel.IsMinimized = true;
@@ -343,6 +316,7 @@ public partial class MainWindow : Window
 
     public void MinimizeToMicroWindow()
     {
+        EndCompactMode();
         _notchWindow?.Stop();
         _taskbarStripWindow?.Stop();
         Hide();
@@ -362,14 +336,14 @@ public partial class MainWindow : Window
 
         _microWindow.PositionNearTray();
         _microWindow.Show();
-        _microWindow.Topmost = true;
+        UpdateFloatingPin();
         RenderWatch.App.Utils.MemoryOptimizer.Trim();
     }
 
     public void RestoreFromMicroWindow()
     {
         _microWindow?.Hide();
-        _viewModel.IsCompactMode = false;
+        UpdateFloatingPin();
         _viewModel.IsMinimized = false;
         Show();
         WindowState = WindowState.Normal;
@@ -380,6 +354,7 @@ public partial class MainWindow : Window
 
     public void MinimizeToTaskbarStrip()
     {
+        EndCompactMode();
         _notchWindow?.Stop();
         _microWindow?.Hide();
         Hide();
@@ -411,28 +386,34 @@ public partial class MainWindow : Window
         BringIntoView();
     }
 
-    private void OnToggleTopmostClicked(object sender, RoutedEventArgs e)
+    private Window? FloatingPinTarget =>
+        _viewModel.Constructor.CompactAlwaysOnTop && _compactWindow is { IsVisible: true, WindowState: not WindowState.Minimized }
+            ? _compactWindow
+            : _viewModel.Constructor.MicroAlwaysOnTop && _microWindow is { IsVisible: true } ? _microWindow : null;
+
+    private void UpdateFloatingPin()
     {
-        _viewModel.IsCompactTopmost = !_viewModel.IsCompactTopmost;
-        if (_viewModel.IsCompactMode)
-        {
-            Topmost = _viewModel.IsCompactTopmost;
-        }
+        if (FloatingPinTarget is null) _floatingPinTimer.Stop();
+        else if (!_floatingPinTimer.IsEnabled) _floatingPinTimer.Start();
     }
 
-    protected override void OnKeyDown(KeyEventArgs e)
+    private void RaisePinnedWindow()
     {
-        if (e.Key == Key.Escape && _viewModel.IsCompactMode)
+        if (FloatingPinTarget is not { } target)
         {
-            _viewModel.IsCompactMode = false;
-            e.Handled = true;
+            _floatingPinTimer.Stop();
             return;
         }
-        base.OnKeyDown(e);
+
+        nint handle = new WindowInteropHelper(target).Handle;
+        if (handle != 0 && DesktopWindows.ReadDisplay(handle) is { } display && DesktopWindows.IsForegroundFullscreen(display))
+            DesktopWindows.RaiseTopmost(handle);
     }
 
     public void HideToTray()
     {
+        HideCompactWindow();
+        UpdateFloatingPin();
         _notchWindow?.Stop();
         _microWindow?.Hide();
         _taskbarStripWindow?.Stop();
@@ -448,6 +429,11 @@ public partial class MainWindow : Window
         _microWindow?.Hide();
         _taskbarStripWindow?.Stop();
         _viewModel.IsMinimized = false;
+        if (_viewModel.IsCompactMode)
+        {
+            ShowCompactWindow();
+            return;
+        }
         Show();
         WindowState = WindowState.Normal;
         Activate();
@@ -457,6 +443,7 @@ public partial class MainWindow : Window
     {
         try
         {
+            _compactWindow?.CloseForShutdown();
             _notchWindow?.Close();
             _microWindow?.Close();
             _taskbarStripWindow?.Close();

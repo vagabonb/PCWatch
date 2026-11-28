@@ -3,39 +3,116 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctrl="clr-namespace:RenderWatch.App.Controls"
              xmlns:views="clr-namespace:RenderWatch.App.Views"
-             Focusable="False">
-    <Grid>
-        <TextBlock Text="Добавьте графики в конструкторе" HorizontalAlignment="Center" VerticalAlignment="Center"
-                   Foreground="{DynamicResource BrushTextSecondary}" FontSize="11">
-            <TextBlock.Style>
-                <Style TargetType="TextBlock">
-                    <Setter Property="Visibility" Value="Collapsed"/>
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding Constructor.ActiveCompactGraphs.Count}" Value="0">
-                            <Setter Property="Visibility" Value="Visible"/>
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </TextBlock.Style>
-        </TextBlock>
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False">
-            <ItemsControl ItemsSource="{Binding Constructor.ActiveCompactGraphs}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Orientation="Vertical"/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <ctrl:MetricGraphControl Height="{x:Static views:CompactChartStrip.ChartHeight}" Margin="0,0,0,5"
-                                                 Title="{Binding Title}" AutomationProperties.Name="{Binding Title}"
-                                                 PointsSource="{Binding Points}" MaxValue="{Binding Scale}"
-                                                 Unit="{Binding Unit}" CurrentValueText="{Binding Reading}"
-                                                 IsTransferRate="{Binding IsTransferRate}" Capacity="40" IsMiniature="True"
-                                                 IsFlat="{Binding DataContext.IsGraphiteStyle, RelativeSource={RelativeSource AncestorType=views:CompactChartStrip}}"/>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
-    </Grid>
+             Focusable="False" FontFamily="Segoe UI" UseLayoutRounding="True"
+             TextOptions.TextFormattingMode="Display">
+    <UserControl.Resources>
+        <Style x:Key="MetricLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="#CECECE"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="Value" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#F4F4F4"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="28"/>
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsGraphiteStyle, RelativeSource={RelativeSource AncestorType=views:CompactChartStrip}}" Value="True">
+                    <Setter Property="FontWeight" Value="Light"/>
+                </DataTrigger>
+                <Trigger Property="Text" Value="Недоступно">
+                    <Setter Property="FontSize" Value="16"/>
+                    <Setter Property="Foreground" Value="#A3A3A3"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Detail" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="#E1E1E1"/>
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="MetricIcon" TargetType="Path">
+            <Setter Property="Width" Value="13"/>
+            <Setter Property="Height" Value="13"/>
+            <Setter Property="Stretch" Value="Uniform"/>
+            <Setter Property="Stroke" Value="#C7C7C7"/>
+            <Setter Property="StrokeThickness" Value="1.1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,7,0"/>
+        </Style>
+        <Style x:Key="LoadGauge" TargetType="ctrl:MiniBarGauge">
+            <Setter Property="Height" Value="4"/>
+            <Setter Property="AccentColor" Value="#EEEEEE"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+            <Setter Property="UseLoadColors"
+                    Value="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=views:CompactChartStrip}}"/>
+        </Style>
+        <Style x:Key="MemoryGauge" TargetType="ctrl:MiniBarGauge" BasedOn="{StaticResource LoadGauge}">
+            <Setter Property="Height" Value="3"/>
+            <Setter Property="Margin" Value="0,6,0,0"/>
+        </Style>
+    </UserControl.Resources>
+    <StackPanel Margin="16,4,16,16">
+        <StackPanel DataContext="{Binding Dashboard}" Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal">
+                <Path Data="{StaticResource IconCpu}" Style="{StaticResource MetricIcon}"/>
+                <TextBlock Text="CPU" ToolTip="Процессор" Style="{StaticResource MetricLabel}"/>
+            </StackPanel>
+            <TextBlock Text="{Binding CpuPowerDisplay}" Style="{StaticResource Value}" Height="34"/>
+            <DockPanel Height="20">
+                <TextBlock DockPanel.Dock="Left" Width="40" Text="{Binding CpuUsageMicro}"
+                           Style="{StaticResource Detail}" ToolTip="Загрузка процессора"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" ToolTip="Температура процессора">
+                    <Path Data="{StaticResource IconTemperature}" Style="{StaticResource MetricIcon}" Width="10" Height="13" Margin="0,0,4,0"/>
+                    <TextBlock Text="{Binding CpuTempMicro}" Style="{StaticResource Detail}" Width="34"/>
+                </StackPanel>
+                <ctrl:MiniBarGauge Value="{Binding CpuPercentValue}" Style="{StaticResource LoadGauge}"
+                                   ToolTip="Загрузка процессора"/>
+            </DockPanel>
+        </StackPanel>
+
+        <StackPanel DataContext="{Binding Dashboard}">
+            <StackPanel Orientation="Horizontal">
+                <Path Data="{StaticResource IconGpu}" Style="{StaticResource MetricIcon}"/>
+                <TextBlock Text="GPU" ToolTip="{Binding GpuName}" Style="{StaticResource MetricLabel}"/>
+            </StackPanel>
+            <TextBlock Text="{Binding GpuPowerDisplay}" Style="{StaticResource Value}" Height="34"/>
+            <DockPanel Height="20">
+                <TextBlock DockPanel.Dock="Left" Width="40" Text="{Binding GpuUsageMicro}"
+                           Style="{StaticResource Detail}" ToolTip="Загрузка видеокарты"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" ToolTip="Температура видеокарты">
+                    <Path Data="{StaticResource IconTemperature}" Style="{StaticResource MetricIcon}" Width="10" Height="13" Margin="0,0,4,0"/>
+                    <TextBlock Text="{Binding GpuTempMicro}" Style="{StaticResource Detail}" Width="34"/>
+                </StackPanel>
+                <ctrl:MiniBarGauge Value="{Binding GpuPercentValue}" Style="{StaticResource LoadGauge}"
+                                   ToolTip="Загрузка видеокарты"/>
+            </DockPanel>
+        </StackPanel>
+
+        <Border Height="1" Background="#44FFFFFF" Margin="0,13,0,7"/>
+        <DockPanel DataContext="{Binding Dashboard}" ToolTip="{Binding SystemPowerHint}"
+                   AutomationProperties.HelpText="{Binding SystemPowerHint}" Margin="0,0,13,12">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding SystemPowerText}"
+                       Style="{StaticResource Value}" FontSize="20"/>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{StaticResource IconPower}" Style="{StaticResource MetricIcon}"/>
+                <TextBlock Text="Потребление" Style="{StaticResource MetricLabel}"/>
+            </StackPanel>
+        </DockPanel>
+        <DockPanel Margin="0,0,0,3" ToolTip="{Binding Dashboard.RamCapacityDisplay}">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Dashboard.RamPercentDisplay}" Style="{StaticResource Detail}"/>
+            <TextBlock Text="RAM" Style="{StaticResource MetricLabel}" AutomationProperties.Name="Оперативная память"/>
+        </DockPanel>
+        <ctrl:MiniBarGauge Value="{Binding Dashboard.RamPercentValue}" Style="{StaticResource MemoryGauge}"
+                           AutomationProperties.Name="Шкала оперативной памяти"/>
+
+        <DockPanel Margin="0,11,0,3" ToolTip="{Binding Dashboard.VramCapacityDisplay}">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Dashboard.VramPercentDisplay}" Style="{StaticResource Detail}"/>
+            <TextBlock Text="VRAM" Style="{StaticResource MetricLabel}" AutomationProperties.Name="Видеопамять"/>
+        </DockPanel>
+        <ctrl:MiniBarGauge Value="{Binding Dashboard.VramPercentValue}" Style="{StaticResource MemoryGauge}"
+                           AutomationProperties.Name="Шкала видеопамяти"/>
+    </StackPanel>
 </UserControl>

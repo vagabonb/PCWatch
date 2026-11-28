@@ -49,9 +49,15 @@
 
     <Style x:Key="PageTitle" TargetType="TextBlock">
         <Setter Property="Foreground" Value="#F2F2F2"/>
-        <Setter Property="FontFamily" Value="Segoe UI"/>
-        <Setter Property="FontWeight" Value="Normal"/>
+        <Setter Property="FontFamily" Value="{StaticResource FontDisplay}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="FontSize" Value="26"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                <Setter Property="FontFamily" Value="Segoe UI"/>
+                <Setter Property="FontWeight" Value="Normal"/>
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
 
     <!-- Standard Minimal Button Style -->

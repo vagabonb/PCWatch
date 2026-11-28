@@ -69,10 +69,14 @@ public class DashboardViewModel : ViewModelBase
     public BatteryViewModel Battery { get; } = new();
     private HardwareMetrics? _powerMetrics;
     private string _systemPowerText = "—";
+    private string _cpuPowerReadout = "—";
+    private string _gpuPowerReadout = "—";
     private string _systemPowerCaption = "Расход";
     private string _systemPowerHint = "Датчики мощности пока недоступны.";
 
     public string SystemPowerText => _systemPowerText;
+    public string CpuPowerReadout => _cpuPowerReadout;
+    public string GpuPowerReadout => _gpuPowerReadout;
     public string SystemPowerCaption => _systemPowerCaption;
     public string SystemPowerHint => _systemPowerHint;
 
@@ -94,38 +98,38 @@ public class DashboardViewModel : ViewModelBase
             ? metrics.GpuPowerWatts
             : null;
 
-        (double? Watts, string Caption, string Hint, bool IsPartial) power = (Battery.Reading, metrics) switch
+        (double? Watts, string Caption, string Hint) power = (Battery.Reading, metrics) switch
         {
             ({ Mode: BatteryMode.OnBattery, Watts: var watts }, _) when IsUsable(watts) =>
-                (watts, "Расход", "Мощность, которую ноутбук берёт из аккумулятора.", false),
+                (watts, "Расход", "Мощность, которую ноутбук берёт из аккумулятора."),
             (_, { PowerSupplyOutputWatts: var watts }) when IsUsable(watts) =>
-                (watts, "Расход", "Мощность, которую блок питания отдаёт комплектующим.", false),
+                (watts, "Расход", "Мощность, которую блок питания отдаёт комплектующим."),
             ({ Mode: BatteryMode.Charging, Watts: var watts }, _) when IsUsable(watts) && (cpu.HasValue || gpu.HasValue) =>
                 (watts + cpu.GetValueOrDefault() + gpu.GetValueOrDefault(), "От адаптера",
                     cpu.HasValue && gpu.HasValue
                         ? "Учтены процессор, дискретная видеокарта и зарядка аккумулятора."
                         : cpu.HasValue
                             ? "Учтены процессор и зарядка аккумулятора."
-                            : "Учтены видеокарта и зарядка аккумулятора.",
-                    true),
+                            : "Учтены видеокарта и зарядка аккумулятора."),
             (_, { PlatformPowerWatts: var watts }) when IsUsable(watts) =>
-                (watts, "Платформа", "Показания аппаратного датчика CPU Platform. Охват датчика зависит от модели ноутбука или ПК.", false),
+                (watts, "Платформа", "Показания аппаратного датчика CPU Platform. Охват датчика зависит от модели ноутбука или ПК."),
             ({ Mode: BatteryMode.Charging, Watts: var watts }, _) when IsUsable(watts) =>
-                (watts, "От адаптера", "Доступно только измерение мощности, которую получает аккумулятор.", true),
+                (watts, "От адаптера", "Доступно только измерение мощности, которую получает аккумулятор."),
             _ when cpu.HasValue && gpu.HasValue =>
-                (cpu + gpu, "CPU + GPU", "Сумма показаний процессора и дискретной видеокарты.", false),
-            _ when cpu.HasValue => (cpu, "CPU", "Мощность по датчику процессора.", false),
-            _ when gpu.HasValue => (gpu, "GPU", "Мощность по датчику видеокарты.", false),
-            _ => (null, "Расход", "Доступные датчики не сообщают мощность.", false)
+                (cpu + gpu, "CPU + GPU", "Сумма показаний процессора и дискретной видеокарты."),
+            _ when cpu.HasValue => (cpu, "CPU", "Мощность по датчику процессора."),
+            _ when gpu.HasValue => (gpu, "GPU", "Мощность по датчику видеокарты."),
+            _ => (null, "Расход", "Доступные датчики не сообщают мощность.")
         };
 
-        var reading = power.Watts is double value
-            ? (power.IsPartial ? "≥ " : string.Empty) + $"{value:0.0} Вт"
-            : "—";
-        SetField(ref _systemPowerText, reading, nameof(SystemPowerText));
+        SetField(ref _systemPowerText, FormatPowerReadout(power.Watts), nameof(SystemPowerText));
         SetField(ref _systemPowerCaption, power.Caption, nameof(SystemPowerCaption));
         SetField(ref _systemPowerHint, power.Hint, nameof(SystemPowerHint));
     }
+
+    private static string FormatPowerReadout(double? watts) =>
+        watts is double value && double.IsFinite(value) && value >= 0 ? $"{value:0.0} Вт" : "—";
+
 
     private readonly ObservableCollection<FanMetricViewModel> _fans = new();
     public ReadOnlyObservableCollection<FanMetricViewModel> Fans { get; }
@@ -389,6 +393,8 @@ public class DashboardViewModel : ViewModelBase
     public void Update(HardwareMetrics metrics, TrackerUpdateResult tracker)
     {
         _powerMetrics = metrics;
+        SetField(ref _cpuPowerReadout, FormatPowerReadout(metrics.CpuPowerIsEstimated ? null : metrics.CpuPowerWatts), nameof(CpuPowerReadout));
+        SetField(ref _gpuPowerReadout, FormatPowerReadout(metrics.GpuPowerWatts), nameof(GpuPowerReadout));
         RefreshSystemPower();
         UpdateDiskActivities(metrics.PhysicalDisks);
         DiskRead = FormatRate(metrics.DiskReadBytesPerSecond);

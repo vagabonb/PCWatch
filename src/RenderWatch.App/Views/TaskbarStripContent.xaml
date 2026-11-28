@@ -8,6 +8,13 @@
     <UserControl.Style>
         <Style TargetType="views:TaskbarStripContent">
             <Setter Property="UseDarkInk" Value="{Binding IsTaskbarStripLightMode}"/>
+            <Setter Property="Metrics" Value="{Binding Constructor.TaskbarMetrics}"/>
+            <Style.Triggers>
+                <Trigger Property="UseMicroLayout" Value="True">
+                    <Setter Property="UseDarkInk" Value="False"/>
+                    <Setter Property="Metrics" Value="{Binding Constructor.MicroMetrics}"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
     </UserControl.Style>
     <UserControl.Resources>
@@ -116,6 +123,47 @@
             <Setter Property="Margin" Value="0,7,0,6"/>
         </Style>
 
+        <Style x:Key="TaskbarPowerSurface" TargetType="Border" BasedOn="{StaticResource TaskbarFlyoutSurface}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsColorStyle}" Value="True">
+                    <Setter Property="Background" Value="{StaticResource ColorCardFill}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="TaskbarPowerComponent" TargetType="Border">
+            <Setter Property="Padding" Value="0,2,0,0"/>
+        </Style>
+        <Style x:Key="TaskbarCpuPowerHeader" TargetType="ContentControl" BasedOn="{StaticResource TaskbarFlyoutHeader}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsColorStyle}" Value="True">
+                    <Setter Property="Foreground" Value="{x:Static ctrl:TelemetryPalette.Blue}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="TaskbarGpuPowerHeader" TargetType="ContentControl" BasedOn="{StaticResource TaskbarFlyoutHeader}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsColorStyle}" Value="True">
+                    <Setter Property="Foreground" Value="{x:Static ctrl:TelemetryPalette.Green}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="TaskbarPowerTotal" TargetType="TextBlock" BasedOn="{StaticResource TaskbarFlyoutReading}">
+            <Setter Property="FontSize" Value="19"/>
+        </Style>
+        <Style x:Key="TaskbarPowerValue" TargetType="TextBlock" BasedOn="{StaticResource TaskbarFlyoutReading}">
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style x:Key="TaskbarPowerDivider" TargetType="Border" BasedOn="{StaticResource TaskbarFlyoutDivider}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsGraphiteStyle}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsColorStyle}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="StripLabelStyle" TargetType="TextBlock">
             <Setter Property="Foreground" Value="#ABFFFFFF"/>
             <Setter Property="FontSize" Value="10"/>
@@ -190,7 +238,6 @@
                     <MultiBinding Converter="{StaticResource TaskbarInk}" ConverterParameter="Label">
                         <Binding Path="Content.LabelBrush" RelativeSource="{RelativeSource Self}"/>
                         <Binding Path="UseDarkInk" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
-                        <Binding Path="ShowMetricColors" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
                     </MultiBinding>
                 </Setter.Value>
             </Setter>
@@ -220,14 +267,14 @@
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions>
                         <Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="CPU"/>
-                        <Condition Binding="{Binding Constructor.ShowTaskbarCpuTemp}" Value="True"/>
+                        <Condition Binding="{Binding Metrics.CpuTemp, RelativeSource={RelativeSource AncestorType=views:TaskbarStripContent}}" Value="True"/>
                     </MultiDataTrigger.Conditions>
                     <Setter Property="Margin" Value="{Binding Constructor.Taskbar.ValuePadding}"/>
                 </MultiDataTrigger>
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions>
                         <Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="GPU"/>
-                        <Condition Binding="{Binding Constructor.ShowTaskbarGpuTemp}" Value="True"/>
+                        <Condition Binding="{Binding Metrics.GpuTemp, RelativeSource={RelativeSource AncestorType=views:TaskbarStripContent}}" Value="True"/>
                     </MultiDataTrigger.Conditions>
                     <Setter Property="Margin" Value="{Binding Constructor.Taskbar.ValuePadding}"/>
                 </MultiDataTrigger>
@@ -236,13 +283,25 @@
 
         </ResourceDictionary>
     </UserControl.Resources>
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Stretch" Margin="{Binding Constructor.Taskbar.OuterPadding}" ctrl:MetricOrder.Value="{Binding Constructor.Taskbar.Order}">
+        <ctrl:MetricStripPanel Orientation="Horizontal" VerticalAlignment="Stretch"
+                               Margin="{Binding Constructor.Taskbar.OuterPadding}">
+            <ctrl:MetricStripPanel.Style>
+                <Style TargetType="ctrl:MetricStripPanel">
+                    <Setter Property="ctrl:MetricOrder.Value" Value="{Binding Constructor.Taskbar.Order}"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding UseMicroLayout, RelativeSource={RelativeSource AncestorType=views:TaskbarStripContent}}" Value="True">
+                            <Setter Property="ctrl:MetricOrder.Value" Value="{Binding Constructor.MetricOrder}"/>
+                            <Setter Property="WrapBlocks" Value="True"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ctrl:MetricStripPanel.Style>
 
             <Border Tag="CPU" x:Name="CpuSegment" Style="{StaticResource StripSegmentStyle}">
                 <Border.Visibility>
                     <MultiBinding Converter="{StaticResource AnyVisible}">
-                            <Binding Path="Constructor.ShowTaskbarCpu"/>
-                            <Binding Path="Constructor.ShowTaskbarCpuTemp"/>
+                            <Binding Path="Metrics.Cpu" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
+                            <Binding Path="Metrics.CpuTemp" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
                         </MultiBinding>
                 </Border.Visibility>
                 <Border.ToolTip>
@@ -285,22 +344,21 @@
                 </Border.ToolTip>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+
                     <ContentControl Content="{Binding Constructor.Taskbar.ByKey[CPU]}" Tag="{StaticResource IconCpu}" Style="{StaticResource TaskbarMetricLabel}" Focusable="False"/>
-                    <TextBlock Visibility="{Binding Constructor.ShowTaskbarCpuTemp, Converter={StaticResource BoolToVis}}" Text="{Binding Dashboard.CpuTempMicro}" Style="{StaticResource StripTemperatureStyle}">
+                    <TextBlock Visibility="{Binding Metrics.CpuTemp, RelativeSource={RelativeSource AncestorType=views:TaskbarStripContent}, Converter={StaticResource BoolToVis}}" Text="{Binding Dashboard.CpuTempMicro}" Style="{StaticResource StripTemperatureStyle}">
                         <TextBlock.Foreground>
                             <MultiBinding Converter="{StaticResource TaskbarInk}">
                                 <Binding Path="Constructor.Taskbar.ByKey[CPU].TemperatureBrush"/>
                                 <Binding Path="UseDarkInk" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
-                                <Binding Path="ShowMetricColors" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
                             </MultiBinding>
                         </TextBlock.Foreground>
                     </TextBlock>
-                    <TextBlock Visibility="{Binding Constructor.ShowTaskbarCpu, Converter={StaticResource BoolToVis}}" Text="{Binding Dashboard.CpuUsageMicro}" Style="{StaticResource StripLoadWithTemperatureStyle}" Tag="CPU">
+                    <TextBlock Visibility="{Binding Metrics.Cpu, RelativeSource={RelativeSource AncestorType=views:TaskbarStripContent}, Converter={StaticResource BoolToVis}}" Text="{Binding Dashboard.CpuUsageMicro}" Style="{StaticResource StripLoadWithTemperatureStyle}" Tag="CPU">
                         <TextBlock.Foreground>
                             <MultiBinding Converter="{StaticResource TaskbarInk}">
                                 <Binding Path="Constructor.Taskbar.ByKey[CPU].ValueBrush"/>
                                 <Binding Path="UseDarkInk" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
-                                <Binding Path="ShowMetricColors" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
                             </MultiBinding>
                         </TextBlock.Foreground>
                     </TextBlock>
@@ -312,8 +370,8 @@
             <Border Tag="GPU" x:Name="GpuSegment" Style="{StaticResource StripSegmentStyle}">
                 <Border.Visibility>
                     <MultiBinding Converter="{StaticResource AnyVisible}">
-                            <Binding Path="Constructor.ShowTaskbarGpu"/>
-                            <Binding Path="Constructor.ShowTaskbarGpuTemp"/>
+                            <Binding Path="Metrics.Gpu" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
+                            <Binding Path="Metrics.GpuTemp" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
                         </MultiBinding>
                 </Border.Visibility>
                 <Border.ToolTip>
@@ -360,22 +418,21 @@
                 </Border.ToolTip>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+
                     <ContentControl Content="{Binding Constructor.Taskbar.ByKey[GPU]}" Tag="{StaticResource IconGpu}" Style="{StaticResource TaskbarMetricLabel}" Focusable="False"/>
-                    <TextBlock Visibility="{Binding Constructor.ShowTaskbarGpuTemp, Converter={StaticResource BoolToVis}}" Text="{Binding Dashboard.GpuTempMicro}" Style="{StaticResource StripTemperatureStyle}">
+                    <TextBlock Visibility="{Binding Metrics.GpuTemp, RelativeSource={RelativeSource AncestorType=views:TaskbarStripContent}, Converter={StaticResource BoolToVis}}" Text="{Binding Dashboard.GpuTempMicro}" Style="{StaticResource StripTemperatureStyle}">
                         <TextBlock.Foreground>
                             <MultiBinding Converter="{StaticResource TaskbarInk}">
                                 <Binding Path="Constructor.Taskbar.ByKey[GPU].TemperatureBrush"/>
                                 <Binding Path="UseDarkInk" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
-                                <Binding Path="ShowMetricColors" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
                             </MultiBinding>
                         </TextBlock.Foreground>
                     </TextBlock>
-                    <TextBlock Visibility="{Binding Constructor.ShowTaskbarGpu, Converter={StaticResource BoolToVis}}" Text="{Binding Dashboard.GpuUsageMicro}" Style="{StaticResource StripLoadWithTemperatureStyle}" Tag="GPU">
+                    <TextBlock Visibility="{Binding Metrics.Gpu, RelativeSource={RelativeSource AncestorType=views:TaskbarStripContent}, Converter={StaticResource BoolToVis}}" Text="{Binding Dashboard.GpuUsageMicro}" Style="{StaticResource StripLoadWithTemperatureStyle}" Tag="GPU">
                         <TextBlock.Foreground>
                             <MultiBinding Converter="{StaticResource TaskbarInk}">
                                 <Binding Path="Constructor.Taskbar.ByKey[GPU].ValueBrush"/>
                                 <Binding Path="UseDarkInk" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
-                                <Binding Path="ShowMetricColors" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
                             </MultiBinding>
                         </TextBlock.Foreground>
                     </TextBlock>
@@ -384,7 +441,7 @@
 
 
 
-            <Border Tag="RAM" x:Name="RamSegment" Visibility="{Binding Constructor.ShowTaskbarRam, Converter={StaticResource BoolToVis}}" Style="{StaticResource StripSegmentStyle}">
+            <Border Tag="RAM" x:Name="RamSegment" Visibility="{Binding Metrics.Ram, RelativeSource={RelativeSource AncestorType=views:TaskbarStripContent}, Converter={StaticResource BoolToVis}}" Style="{StaticResource StripSegmentStyle}">
                 <Border.ToolTip>
                     <ToolTip Style="{StaticResource TaskbarCardTooltip}">
                         <Border Style="{StaticResource TaskbarFlyoutSurface}">
@@ -422,14 +479,13 @@
                             <MultiBinding Converter="{StaticResource TaskbarInk}">
                                 <Binding Path="Constructor.Taskbar.ByKey[RAM].ValueBrush"/>
                                 <Binding Path="UseDarkInk" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
-                                <Binding Path="ShowMetricColors" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
                             </MultiBinding>
                         </TextBlock.Foreground>
                     </TextBlock>
                 </StackPanel>
             </Border>
 
-            <Border Tag="VRAM" Style="{StaticResource StripSegmentStyle}" Visibility="{Binding Constructor.ShowTaskbarVram, Converter={StaticResource BoolToVis}}">
+            <Border Tag="VRAM" Style="{StaticResource StripSegmentStyle}" Visibility="{Binding Metrics.Vram, RelativeSource={RelativeSource AncestorType=views:TaskbarStripContent}, Converter={StaticResource BoolToVis}}">
                 <Border.ToolTip>
                     <ToolTip Style="{StaticResource TaskbarCardTooltip}">
                         <Border Style="{StaticResource TaskbarFlyoutSurface}">
@@ -454,13 +510,12 @@
                             <MultiBinding Converter="{StaticResource TaskbarInk}">
                                 <Binding Path="Constructor.Taskbar.ByKey[VRAM].ValueBrush"/>
                                 <Binding Path="UseDarkInk" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
-                                <Binding Path="ShowMetricColors" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
                             </MultiBinding>
                         </TextBlock.Foreground>
                     </TextBlock>
                 </StackPanel>
             </Border>
-            <Border Tag="DISK" Style="{StaticResource StripSegmentStyle}" Visibility="{Binding Constructor.ShowTaskbarDisk, Converter={StaticResource BoolToVis}}">
+            <Border Tag="DISK" Style="{StaticResource StripSegmentStyle}" Visibility="{Binding Metrics.Disk, RelativeSource={RelativeSource AncestorType=views:TaskbarStripContent}, Converter={StaticResource BoolToVis}}">
                 <Border.ToolTip>
                     <ToolTip Style="{StaticResource TaskbarCardTooltip}">
                         <Border Style="{StaticResource TaskbarFlyoutSurface}">
@@ -502,13 +557,12 @@
                             <MultiBinding Converter="{StaticResource TaskbarInk}">
                                 <Binding Path="Constructor.Taskbar.ByKey[DISK].ValueBrush"/>
                                 <Binding Path="UseDarkInk" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
-                                <Binding Path="ShowMetricColors" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
                             </MultiBinding>
                         </TextBlock.Foreground>
                     </TextBlock>
                 </StackPanel>
             </Border>
-            <Border ToolTip="Сеть: приём и отправка" Tag="NET" Style="{StaticResource StripSegmentStyle}" Visibility="{Binding Constructor.ShowTaskbarNetwork, Converter={StaticResource BoolToVis}}">
+            <Border ToolTip="Сеть: приём и отправка" Tag="NET" Style="{StaticResource StripSegmentStyle}" Visibility="{Binding Metrics.Network, RelativeSource={RelativeSource AncestorType=views:TaskbarStripContent}, Converter={StaticResource BoolToVis}}">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <ContentControl Content="{Binding Constructor.Taskbar.ByKey[NET]}" Tag="{StaticResource IconNetwork}" Style="{StaticResource TaskbarMetricLabel}" Focusable="False"/>
                     <TextBlock Text="{Binding Dashboard.NetworkCompact}" Style="{StaticResource StripValueStyle}" FontWeight="Normal" FontSize="11" MinWidth="0">
@@ -516,13 +570,12 @@
                             <MultiBinding Converter="{StaticResource TaskbarInk}">
                                 <Binding Path="Constructor.Taskbar.ByKey[NET].ValueBrush"/>
                                 <Binding Path="UseDarkInk" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
-                                <Binding Path="ShowMetricColors" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
                             </MultiBinding>
                         </TextBlock.Foreground>
                     </TextBlock>
                 </StackPanel>
             </Border>
-            <Border ToolTip="Время работы компьютера" Tag="UPTIME" Style="{StaticResource StripSegmentStyle}" Visibility="{Binding Constructor.ShowTaskbarUptime, Converter={StaticResource BoolToVis}}">
+            <Border ToolTip="Время работы компьютера" Tag="UPTIME" Style="{StaticResource StripSegmentStyle}" Visibility="{Binding Metrics.Uptime, RelativeSource={RelativeSource AncestorType=views:TaskbarStripContent}, Converter={StaticResource BoolToVis}}">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <ContentControl Content="{Binding Constructor.Taskbar.ByKey[UPTIME]}" Tag="{StaticResource IconUptime}" Style="{StaticResource TaskbarMetricLabel}" Focusable="False"/>
                     <TextBlock Text="{Binding Dashboard.Uptime}" Style="{StaticResource StripValueStyle}">
@@ -530,7 +583,6 @@
                             <MultiBinding Converter="{StaticResource TaskbarInk}">
                                 <Binding Path="Constructor.Taskbar.ByKey[UPTIME].ValueBrush"/>
                                 <Binding Path="UseDarkInk" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
-                                <Binding Path="ShowMetricColors" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
                             </MultiBinding>
                         </TextBlock.Foreground>
                     </TextBlock>
@@ -543,7 +595,7 @@
                         <Style.Triggers>
                             <MultiDataTrigger>
                                 <MultiDataTrigger.Conditions>
-                                    <Condition Binding="{Binding Constructor.ShowTaskbarBatteryRuntime}" Value="True"/>
+                                    <Condition Binding="{Binding Metrics.BatteryRuntime, RelativeSource={RelativeSource AncestorType=views:TaskbarStripContent}}" Value="True"/>
                                     <Condition Binding="{Binding Dashboard.Battery.IsOnBattery}" Value="True"/>
                                 </MultiDataTrigger.Conditions>
                                 <Setter Property="Visibility" Value="Visible"/>
@@ -560,14 +612,44 @@
                             <MultiBinding Converter="{StaticResource TaskbarInk}">
                                 <Binding Path="Constructor.Taskbar.ByKey[BAT].ValueBrush"/>
                                 <Binding Path="UseDarkInk" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
-                                <Binding Path="ShowMetricColors" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
                             </MultiBinding>
                         </TextBlock.Foreground>
                     </TextBlock>
                 </StackPanel>
             </Border>
-            <Border Tag="PWR" ToolTip="{Binding Dashboard.SystemPowerHint}" Style="{StaticResource StripSegmentStyle}"
-                    Visibility="{Binding Constructor.ShowTaskbarPower, Converter={StaticResource BoolToVis}}">
+            <Border Tag="PWR" Style="{StaticResource StripSegmentStyle}"
+                    Visibility="{Binding Metrics.Power, RelativeSource={RelativeSource AncestorType=views:TaskbarStripContent}, Converter={StaticResource BoolToVis}}">
+                <Border.ToolTip>
+                    <ToolTip Style="{StaticResource TaskbarCardTooltip}"
+                             DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                        <Border Style="{StaticResource TaskbarPowerSurface}">
+                            <StackPanel>
+                                <ContentControl Content="Потребление" Tag="{StaticResource IconPower}"
+                                                Style="{StaticResource TaskbarFlyoutHeader}"/>
+                                <TextBlock Text="{Binding Dashboard.SystemPowerText}" Style="{StaticResource TaskbarPowerTotal}"/>
+                                <Border Style="{StaticResource TaskbarPowerDivider}"/>
+                                <UniformGrid Columns="2" Margin="0,5,0,0">
+                                    <Border Style="{StaticResource TaskbarPowerComponent}" Margin="0,0,4,0">
+                                        <StackPanel>
+                                            <ContentControl Content="CPU" Tag="{StaticResource IconCpu}"
+                                                            AutomationProperties.Name="Процессор"
+                                                            Style="{StaticResource TaskbarCpuPowerHeader}"/>
+                                            <TextBlock Text="{Binding Dashboard.CpuPowerReadout}" Style="{StaticResource TaskbarPowerValue}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource TaskbarPowerComponent}" Margin="4,0,0,0">
+                                        <StackPanel>
+                                            <ContentControl Content="GPU" Tag="{StaticResource IconGpu}"
+                                                            AutomationProperties.Name="Видеокарта"
+                                                            Style="{StaticResource TaskbarGpuPowerHeader}"/>
+                                            <TextBlock Text="{Binding Dashboard.GpuPowerReadout}" Style="{StaticResource TaskbarPowerValue}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid>
+                            </StackPanel>
+                        </Border>
+                    </ToolTip>
+                </Border.ToolTip>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <ContentControl Content="{Binding Constructor.Taskbar.ByKey[PWR]}" Tag="{StaticResource IconPower}"
                                     Style="{StaticResource TaskbarMetricLabel}" Focusable="False"/>
@@ -576,7 +658,6 @@
                             <MultiBinding Converter="{StaticResource TaskbarInk}">
                                 <Binding Path="Constructor.Taskbar.ByKey[PWR].ValueBrush"/>
                                 <Binding Path="UseDarkInk" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
-                                <Binding Path="ShowMetricColors" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
                             </MultiBinding>
                         </TextBlock.Foreground>
                     </TextBlock>
@@ -585,19 +666,19 @@
             <TextBlock Text="Нет показателей" Style="{StaticResource StripLabelStyle}" VerticalAlignment="Center" Margin="6,0">
                 <TextBlock.Visibility>
                     <MultiBinding Converter="{StaticResource AllHiddenToVisibility}">
-                        <Binding Path="Constructor.ShowTaskbarCpu"/>
-                        <Binding Path="Constructor.ShowTaskbarCpuTemp"/>
-                        <Binding Path="Constructor.ShowTaskbarGpu"/>
-                        <Binding Path="Constructor.ShowTaskbarGpuTemp"/>
-                        <Binding Path="Constructor.ShowTaskbarRam"/>
-                        <Binding Path="Constructor.ShowTaskbarVram"/>
-                        <Binding Path="Constructor.ShowTaskbarDisk"/>
-                        <Binding Path="Constructor.ShowTaskbarNetwork"/>
-                        <Binding Path="Constructor.ShowTaskbarUptime"/>
-                        <Binding Path="Constructor.ShowTaskbarPower"/>
+                        <Binding Path="Metrics.Cpu" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
+                        <Binding Path="Metrics.CpuTemp" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
+                        <Binding Path="Metrics.Gpu" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
+                        <Binding Path="Metrics.GpuTemp" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
+                        <Binding Path="Metrics.Ram" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
+                        <Binding Path="Metrics.Vram" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
+                        <Binding Path="Metrics.Disk" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
+                        <Binding Path="Metrics.Network" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
+                        <Binding Path="Metrics.Uptime" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
+                        <Binding Path="Metrics.Power" RelativeSource="{RelativeSource AncestorType=views:TaskbarStripContent}"/>
                         <Binding Path="Visibility" ElementName="BatteryRuntimeSegment"/>
                     </MultiBinding>
                 </TextBlock.Visibility>
             </TextBlock>
-        </StackPanel>
+        </ctrl:MetricStripPanel>
 </UserControl>

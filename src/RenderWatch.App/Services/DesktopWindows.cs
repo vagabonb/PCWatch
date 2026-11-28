@@ -56,6 +56,12 @@ internal static class DesktopWindows
         outer.Left <= inner.Left + 1 && outer.Top <= inner.Top + 1 &&
         outer.Right >= inner.Right - 1 && outer.Bottom >= inner.Bottom - 1;
 
+    internal static void RaiseTopmost(nint window)
+    {
+        // Preserve the foreground application and the widget's position.
+        if (window != 0) SetWindowPos(window, new nint(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200);
+    }
+
     internal static void Align(nint window, PixelRect workArea, int topInset)
     {
         if (!GetWindowRect(window, out var bounds)) return;

@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using RenderWatch.Core.Models;
 
@@ -8,6 +9,15 @@ public partial class NotchHeader : UserControl
     public const double RingWidth = 34;
     public const double IslandWidth = 128;
     public const double MemoryBarWidth = 108;
+
+    public static readonly DependencyProperty UseTransparentSurfaceProperty =
+        DependencyProperty.Register(nameof(UseTransparentSurface), typeof(bool), typeof(NotchHeader));
+
+    public bool UseTransparentSurface
+    {
+        get => (bool)GetValue(UseTransparentSurfaceProperty);
+        set => SetValue(UseTransparentSurfaceProperty, value);
+    }
 
     public NotchHeader() => InitializeComponent();
 

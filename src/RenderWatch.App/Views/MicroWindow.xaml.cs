@@ -53,23 +53,23 @@ public partial class MicroWindow : Window
 
     public void PositionNearTray()
     {
+        var workArea = SystemParameters.WorkArea;
+        Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double widgetWidth = DesiredSize.Width;
+        double widgetHeight = DesiredSize.Height;
+
         var placement = _viewModel.GetWindowLayout().Micro;
         if (placement != null && double.IsFinite(placement.Left) && double.IsFinite(placement.Top))
         {
             Left = Math.Clamp(placement.Left, SystemParameters.VirtualScreenLeft,
-                SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 80);
+                SystemParameters.VirtualScreenLeft + Math.Max(0, SystemParameters.VirtualScreenWidth - widgetWidth));
             Top = Math.Clamp(placement.Top, SystemParameters.VirtualScreenTop,
-                SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 38);
+                SystemParameters.VirtualScreenTop + Math.Max(0, SystemParameters.VirtualScreenHeight - widgetHeight));
             return;
         }
 
-        var workArea = SystemParameters.WorkArea;
-        Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        double widgetWidth = DesiredSize.Width > 50 ? DesiredSize.Width : 320;
-        double widgetHeight = DesiredSize.Height > 10 ? DesiredSize.Height : 38;
-
-        Left = Math.Max(20, workArea.Right - widgetWidth - 24);
-        Top = Math.Max(20, workArea.Bottom - widgetHeight - 16);
+        Left = Math.Max(workArea.Left, workArea.Right - widgetWidth - 24);
+        Top = Math.Max(workArea.Top, workArea.Bottom - widgetHeight - 16);
     }
 
     private void OnBorderMouseDown(object sender, MouseButtonEventArgs e)
@@ -114,19 +114,6 @@ public partial class MicroWindow : Window
     }
 
     private void OnContextMenuExitClicked(object sender, RoutedEventArgs e)
-    {
-        Hide();
-        if (_exitAction != null)
-        {
-            _exitAction();
-        }
-        else
-        {
-            Application.Current?.Shutdown();
-        }
-    }
-
-    private void OnCloseClicked(object sender, RoutedEventArgs e)
     {
         Hide();
         if (_exitAction != null)

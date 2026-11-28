@@ -14,10 +14,8 @@ public partial class TaskbarStripWindow : Window
     private const int GwlHwndParent = -8;
     private const int WsExToolWindow = 0x00000080;
     private const int WsExNoActivate = 0x08000000;
-    private static readonly nint HwndTopmost = new(-1);
-    private const uint KeepSizeAndPosition = 0x0001 | 0x0002;
-    private const uint NoActivate = 0x0010;
 
+    private readonly MainViewModel _viewModel;
     private readonly Action _restoreAction;
     private readonly Action? _hideToTrayAction;
     private readonly Action? _exitAction;
@@ -39,6 +37,7 @@ public partial class TaskbarStripWindow : Window
         Action? hideToTrayAction = null, Action? exitAction = null, Func<nint, bool>? isFullscreenOnMonitor = null)
     {
         InitializeComponent();
+        _viewModel = viewModel;
         _restoreAction = restoreAction;
         _hideToTrayAction = hideToTrayAction;
         _exitAction = exitAction;
@@ -73,7 +72,7 @@ public partial class TaskbarStripWindow : Window
     {
         var (frame, native) = _readNativeGeometry();
         nint anchor = frame?.Handle ?? _frame?.Handle ?? new WindowInteropHelper(this).Handle;
-        if (_isFullscreenOnMonitor(anchor))
+        if (!_viewModel.Constructor.TaskbarAlwaysOnTop && _isFullscreenOnMonitor(anchor))
         {
             HideWidget();
             return;
@@ -81,7 +80,7 @@ public partial class TaskbarStripWindow : Window
 
         PositionOnTaskbar(frame, native);
         if (!IsVisible) Show();
-        EnsureTopmost();
+        DesktopWindows.RaiseTopmost(new WindowInteropHelper(this).Handle);
     }
 
     private void HideWidget()
@@ -108,12 +107,6 @@ public partial class TaskbarStripWindow : Window
 
         int exStyle = GetWindowLong(hwnd, GwlExStyle);
         SetWindowLong(hwnd, GwlExStyle, exStyle | WsExToolWindow | WsExNoActivate);
-    }
-
-    private void EnsureTopmost()
-    {
-        nint hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd != 0) SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0, KeepSizeAndPosition | NoActivate);
     }
 
     private void PositionOnTaskbar(TaskbarGeometry.Frame? frame, TaskbarGeometry.Placement? native)
@@ -216,7 +209,4 @@ public partial class TaskbarStripWindow : Window
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtr")]
     private static extern nint SetWindowLongPtr64(nint hWnd, int nIndex, nint value);
-
-    [DllImport("user32.dll")]
-    private static extern bool SetWindowPos(nint hWnd, nint after, int x, int y, int width, int height, uint flags);
 }

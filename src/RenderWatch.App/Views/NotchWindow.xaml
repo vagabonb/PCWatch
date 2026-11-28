@@ -5,7 +5,7 @@
         xmlns:models="clr-namespace:RenderWatch.Core.Models;assembly=RenderWatch.Core"
         xmlns:views="clr-namespace:RenderWatch.App.Views"
         Title="PC Watch · Чёлка" Icon="/PCWatch;component/Assets/app.ico" WindowStyle="None" ResizeMode="NoResize"
-        AllowsTransparency="True" Background="Transparent" Topmost="True" ShowInTaskbar="False"
+        AllowsTransparency="True" Background="Transparent" Topmost="{Binding Constructor.NotchAlwaysOnTop}" ShowInTaskbar="False"
         ShowActivated="False" SizeToContent="Height" Width="34" WindowStartupLocation="Manual"
         FontFamily="Segoe UI" FontSize="12" Foreground="#F5F5F5" UseLayoutRounding="True">
     <Window.Resources>

@@ -55,7 +55,7 @@ public class JsonSettingsManager : ISettingsManager
                 }
             }
 
-            _cachedSettings = new AppSettings();
+            _cachedSettings = AppSettings.CreateDefault();
             await SaveInternalAsync(_cachedSettings);
             return _cachedSettings;
         }

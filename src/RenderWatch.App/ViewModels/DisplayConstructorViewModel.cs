@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -29,8 +28,6 @@ public class DisplayConstructorViewModel : ViewModelBase
     private AppSettings? _settings;
     private ISettingsManager? _settingsManager;
     private readonly DispatcherTimer _saveTimer;
-    private IReadOnlyList<CompactGraphOption> _activeCompactGraphs = [];
-    private CompactGraphOption? _selectedCompactGraph;
     private int _selectedPage;
 
     public TaskbarAppearanceViewModel Taskbar { get; }
@@ -86,22 +83,62 @@ public class DisplayConstructorViewModel : ViewModelBase
     }
 
     public sealed record NotchMetricChoice(NotchRingMetric Metric, string Title);
-    public ObservableCollection<CompactGraphOption> CompactOptions { get; } = new();
-    public IReadOnlyList<CompactGraphOption> ActiveCompactGraphs
+    public sealed record StripMetrics(bool Cpu, bool CpuTemp, bool Gpu, bool GpuTemp, bool Ram, bool Vram,
+        bool Disk, bool Network, bool Uptime, bool Power, bool BatteryRuntime);
+
+    public StripMetrics TaskbarMetrics => new(ShowTaskbarCpu, ShowTaskbarCpuTemp, ShowTaskbarGpu, ShowTaskbarGpuTemp,
+        ShowTaskbarRam, ShowTaskbarVram, ShowTaskbarDisk, ShowTaskbarNetwork, ShowTaskbarUptime, ShowTaskbarPower, ShowTaskbarBatteryRuntime);
+
+    public StripMetrics MicroMetrics => new(ShowMicroCpu, ShowMicroCpuTemp, ShowMicroGpu, ShowMicroGpuTemp,
+        ShowMicroRam, ShowMicroVram, ShowMicroDisk, ShowMicroNetwork, ShowMicroUptime, ShowMicroPower, ShowMicroBatteryRuntime);
+
+    public bool MicroTransparent
     {
-        get => _activeCompactGraphs;
-        private set => SetField(ref _activeCompactGraphs, value);
+        get => _settings?.MicroTransparent ?? false;
+        set => SetOption(value, MicroTransparent, static (settings, enabled) => settings.MicroTransparent = enabled);
     }
-    public CompactGraphOption? SelectedCompactGraph
+
+    private void SetStripOption(bool value, bool current, Action<AppSettings, bool> set, string metricsProperty,
+        [CallerMemberName] string? propertyName = null)
     {
-        get => _selectedCompactGraph;
-        set
-        {
-            if (SetField(ref _selectedCompactGraph, value)) CommandManager.InvalidateRequerySuggested();
-        }
+        if (SetOption(value, current, set, propertyName))
+            OnPropertyChanged(metricsProperty);
     }
-    public ICommand MoveCompactUpCommand { get; }
-    public ICommand MoveCompactDownCommand { get; }
+
+
+
+    public bool TaskbarAlwaysOnTop
+    {
+        get => _settings?.TaskbarAlwaysOnTop ?? false;
+        set => SetOption(value, TaskbarAlwaysOnTop, static (settings, enabled) => settings.TaskbarAlwaysOnTop = enabled);
+    }
+
+    public bool MicroAlwaysOnTop
+    {
+        get => _settings?.MicroAlwaysOnTop ?? false;
+        set => SetOption(value, MicroAlwaysOnTop, static (settings, enabled) => settings.MicroAlwaysOnTop = enabled);
+    }
+
+    public bool CompactAlwaysOnTop
+    {
+        get => _settings?.CompactAlwaysOnTop ?? false;
+        set => SetOption(value, CompactAlwaysOnTop, static (settings, enabled) => settings.CompactAlwaysOnTop = enabled);
+    }
+
+    public bool NotchAlwaysOnTop
+    {
+        get => _settings?.NotchAlwaysOnTop ?? false;
+        set => SetOption(value, NotchAlwaysOnTop, static (settings, enabled) => settings.NotchAlwaysOnTop = enabled);
+    }
+
+    private bool SetOption(bool value, bool current, Action<AppSettings, bool> set, [CallerMemberName] string? propertyName = null)
+    {
+        if (_settings == null || current == value) return false;
+        set(_settings, value);
+        OnPropertyChanged(propertyName);
+        _ = _settingsManager!.SaveSettingsAsync(_settings);
+        return true;
+    }
 
     public void Initialize(AppSettings settings, ISettingsManager settingsManager)
     {
@@ -109,11 +146,10 @@ public class DisplayConstructorViewModel : ViewModelBase
         _settingsManager = settingsManager;
         _metricOrder = NormalizeOrder(settings.DisplayMetricOrder);
         Taskbar.Initialize(settings.TaskbarAppearance ??= new(), _metricOrder);
-        InitializeCompact(settings);
         OnPropertyChanged(string.Empty);
     }
 
-    private string _metricOrder = "CPU,GPU,RAM,VRAM,DISK,NET,UPTIME";
+    private string _metricOrder = "CPU,GPU,RAM,VRAM,DISK,NET,UPTIME,BAT,PWR";
     public string MetricOrder
     {
         get => _metricOrder;
@@ -133,12 +169,10 @@ public class DisplayConstructorViewModel : ViewModelBase
     public ICommand MoveMetricLeftCommand { get; }
     public ICommand MoveMetricRightCommand { get; }
 
-    public DisplayConstructorViewModel(SessionMetricsViewModel metrics)
+    public DisplayConstructorViewModel()
     {
         MoveMetricLeftCommand = new RelayCommand(p => MoveMetric(p as string, -1));
         MoveMetricRightCommand = new RelayCommand(p => MoveMetric(p as string, 1));
-        MoveCompactUpCommand = new RelayCommand(() => MoveCompact(-1), () => CanMoveCompact(-1));
-        MoveCompactDownCommand = new RelayCommand(() => MoveCompact(1), () => CanMoveCompact(1));
         _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         _saveTimer.Tick += (_, _) =>
         {
@@ -147,85 +181,6 @@ public class DisplayConstructorViewModel : ViewModelBase
                 _ = _settingsManager.SaveSettingsAsync(_settings);
         };
         Taskbar = new TaskbarAppearanceViewModel(QueueSave);
-
-        CompactGraphOption[] options =
-        [
-            new("CPU", "CPU", "%", metrics.CpuLoad, 100, SaveCompact),
-            new("CPU-TEMP", "CPU °C", "°C", metrics.CpuTemp, 105, SaveCompact),
-            new("GPU", "GPU", "%", metrics.GpuLoad, 100, SaveCompact),
-            new("GPU-TEMP", "GPU °C", "°C", metrics.GpuTemp, 105, SaveCompact),
-            new("RAM", "RAM", "%", metrics.Ram, 100, SaveCompact),
-            new("VRAM", "VRAM", "%", metrics.Vram, 100, SaveCompact),
-            new("NET-RX", "Сеть · Приём", "Б/с", metrics.NetworkReceive, TransferHistory.InitialScale, SaveCompact),
-            new("NET-TX", "Сеть · Отправка", "Б/с", metrics.NetworkSend, TransferHistory.InitialScale, SaveCompact),
-            new("DISK-READ", "Диски · Чтение", "Б/с", metrics.DiskRead.Points, TransferHistory.InitialScale, SaveCompact),
-            new("DISK-WRITE", "Диски · Запись", "Б/с", metrics.DiskWrite.Points, TransferHistory.InitialScale, SaveCompact)
-        ];
-        foreach (var option in options) CompactOptions.Add(option);
-        InitializeCompact(new AppSettings());
-    }
-
-    private void InitializeCompact(AppSettings settings)
-    {
-        var saved = settings.CompactGraphs?.OfType<CompactGraphSetting>().ToArray();
-        var legacyOrder = _metricOrder.Split(',');
-        var byId = CompactOptions.ToDictionary(option => option.Id, StringComparer.Ordinal);
-        var order = saved is null
-            ? byId.Keys.OrderBy(id => Array.IndexOf(legacyOrder, id.Split('-')[0])).ToArray()
-            : saved.Select(item => item.Id).Where(id => id != null && byId.ContainsKey(id))
-                .Concat(byId.Keys).Distinct().ToArray();
-
-        for (int index = 0; index < order.Length; index++)
-        {
-            var option = byId[order[index]];
-            CompactOptions.Move(CompactOptions.IndexOf(option), index);
-            option.SetInitialVisibility(saved is null ? IsLegacyGraphEnabled(settings, option.Id) :
-                saved.FirstOrDefault(item => item.Id == option.Id)?.Enabled == true);
-        }
-        SelectedCompactGraph = CompactOptions[0];
-        RefreshCompactGraphs();
-    }
-
-    private static bool IsLegacyGraphEnabled(AppSettings settings, string id) => id switch
-    {
-        "CPU" => settings.ShowCompactCpu,
-        "CPU-TEMP" => settings.ShowCompactCpuTemp,
-        "GPU" => settings.ShowCompactGpu,
-        "GPU-TEMP" => settings.ShowCompactGpuTemp,
-        "RAM" => settings.ShowCompactRam,
-        "VRAM" => settings.ShowCompactVram,
-        "NET-RX" or "NET-TX" => settings.ShowCompactNetwork,
-        "DISK-READ" or "DISK-WRITE" => settings.ShowCompactDisk,
-        _ => false
-    };
-
-    private bool CanMoveCompact(int offset)
-    {
-        int index = SelectedCompactGraph is null ? -1 : CompactOptions.IndexOf(SelectedCompactGraph);
-        return index >= 0 && index + offset >= 0 && index + offset < CompactOptions.Count;
-    }
-
-    private void MoveCompact(int offset)
-    {
-        if (!CanMoveCompact(offset)) return;
-        int index = CompactOptions.IndexOf(SelectedCompactGraph!);
-        CompactOptions.Move(index, index + offset);
-        CommandManager.InvalidateRequerySuggested();
-        SaveCompact();
-    }
-
-    private void RefreshCompactGraphs() => ActiveCompactGraphs = CompactOptions.Where(option => option.IsEnabled).ToArray();
-
-    private void SaveCompact()
-    {
-        RefreshCompactGraphs();
-        if (_settings == null) return;
-        _settings.CompactGraphs = CompactOptions.Select(option => new CompactGraphSetting
-        {
-            Id = option.Id,
-            Enabled = option.IsEnabled
-        }).ToList();
-        QueueSave();
     }
 
     private void QueueSave()
@@ -248,7 +203,7 @@ public class DisplayConstructorViewModel : ViewModelBase
 
     private static string NormalizeOrder(string? saved)
     {
-        string[] valid = ["CPU", "GPU", "RAM", "VRAM", "DISK", "NET", "UPTIME"];
+        string[] valid = ["CPU", "GPU", "RAM", "VRAM", "DISK", "NET", "UPTIME", "BAT", "PWR"];
         var items = (saved ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
             .Select(item => item.Trim().ToUpperInvariant())
             .Where(item => valid.Contains(item))
@@ -261,241 +216,134 @@ public class DisplayConstructorViewModel : ViewModelBase
     public bool ShowTaskbarDisk
     {
         get => _settings?.ShowTaskbarDisk ?? false;
-        set
-        {
-            if (_settings == null || _settings.ShowTaskbarDisk == value) return;
-            _settings.ShowTaskbarDisk = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowTaskbarDisk, static (settings, enabled) => settings.ShowTaskbarDisk = enabled, nameof(TaskbarMetrics));
     }
 
     public bool ShowTaskbarNetwork
     {
         get => _settings?.ShowTaskbarNetwork ?? false;
-        set
-        {
-            if (_settings == null || _settings.ShowTaskbarNetwork == value) return;
-            _settings.ShowTaskbarNetwork = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowTaskbarNetwork, static (settings, enabled) => settings.ShowTaskbarNetwork = enabled, nameof(TaskbarMetrics));
     }
 
     public bool ShowTaskbarUptime
     {
         get => _settings?.ShowTaskbarUptime ?? false;
-        set
-        {
-            if (_settings == null || _settings.ShowTaskbarUptime == value) return;
-            _settings.ShowTaskbarUptime = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowTaskbarUptime, static (settings, enabled) => settings.ShowTaskbarUptime = enabled, nameof(TaskbarMetrics));
     }
 
     public bool ShowTaskbarPower
     {
         get => _settings?.ShowTaskbarPower ?? false;
-        set
-        {
-            if (_settings == null || _settings.ShowTaskbarPower == value) return;
-            _settings.ShowTaskbarPower = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowTaskbarPower, static (settings, enabled) => settings.ShowTaskbarPower = enabled, nameof(TaskbarMetrics));
     }
 
     public bool ShowTaskbarBatteryRuntime
     {
         get => _settings?.ShowTaskbarBatteryRuntime ?? false;
-        set
-        {
-            if (_settings == null || _settings.ShowTaskbarBatteryRuntime == value) return;
-            _settings.ShowTaskbarBatteryRuntime = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowTaskbarBatteryRuntime, static (settings, enabled) => settings.ShowTaskbarBatteryRuntime = enabled, nameof(TaskbarMetrics));
     }
 
     public bool ShowMicroDisk
     {
         get => _settings?.ShowMicroDisk ?? false;
-        set
-        {
-            if (_settings == null || _settings.ShowMicroDisk == value) return;
-            _settings.ShowMicroDisk = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowMicroDisk, static (settings, enabled) => settings.ShowMicroDisk = enabled, nameof(MicroMetrics));
     }
 
     public bool ShowMicroNetwork
     {
         get => _settings?.ShowMicroNetwork ?? false;
-        set
-        {
-            if (_settings == null || _settings.ShowMicroNetwork == value) return;
-            _settings.ShowMicroNetwork = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowMicroNetwork, static (settings, enabled) => settings.ShowMicroNetwork = enabled, nameof(MicroMetrics));
     }
 
     public bool ShowMicroUptime
     {
         get => _settings?.ShowMicroUptime ?? false;
-        set
-        {
-            if (_settings == null || _settings.ShowMicroUptime == value) return;
-            _settings.ShowMicroUptime = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowMicroUptime, static (settings, enabled) => settings.ShowMicroUptime = enabled, nameof(MicroMetrics));
     }
+
+    public bool ShowMicroPower
+    {
+        get => _settings?.ShowMicroPower ?? false;
+        set => SetStripOption(value, ShowMicroPower, static (settings, enabled) => settings.ShowMicroPower = enabled, nameof(MicroMetrics));
+    }
+
+    public bool ShowMicroBatteryRuntime
+    {
+        get => _settings?.ShowMicroBatteryRuntime ?? false;
+        set => SetStripOption(value, ShowMicroBatteryRuntime, static (settings, enabled) => settings.ShowMicroBatteryRuntime = enabled, nameof(MicroMetrics));
+    }
+
 
     public bool ShowTaskbarCpu
     {
         get => _settings?.ShowTaskbarCpu ?? true;
-        set
-        {
-            if (_settings == null || _settings.ShowTaskbarCpu == value) return;
-            _settings.ShowTaskbarCpu = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowTaskbarCpu, static (settings, enabled) => settings.ShowTaskbarCpu = enabled, nameof(TaskbarMetrics));
     }
 
     public bool ShowTaskbarGpu
     {
         get => _settings?.ShowTaskbarGpu ?? true;
-        set
-        {
-            if (_settings == null || _settings.ShowTaskbarGpu == value) return;
-            _settings.ShowTaskbarGpu = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowTaskbarGpu, static (settings, enabled) => settings.ShowTaskbarGpu = enabled, nameof(TaskbarMetrics));
     }
 
     public bool ShowTaskbarRam
     {
         get => _settings?.ShowTaskbarRam ?? true;
-        set
-        {
-            if (_settings == null || _settings.ShowTaskbarRam == value) return;
-            _settings.ShowTaskbarRam = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowTaskbarRam, static (settings, enabled) => settings.ShowTaskbarRam = enabled, nameof(TaskbarMetrics));
     }
 
     public bool ShowTaskbarVram
     {
         get => _settings?.ShowTaskbarVram ?? false;
-        set
-        {
-            if (_settings == null || _settings.ShowTaskbarVram == value) return;
-            _settings.ShowTaskbarVram = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowTaskbarVram, static (settings, enabled) => settings.ShowTaskbarVram = enabled, nameof(TaskbarMetrics));
     }
 
     public bool ShowTaskbarCpuTemp
     {
         get => _settings?.ShowTaskbarCpuTemp ?? true;
-        set
-        {
-            if (_settings == null || _settings.ShowTaskbarCpuTemp == value) return;
-            _settings.ShowTaskbarCpuTemp = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowTaskbarCpuTemp, static (settings, enabled) => settings.ShowTaskbarCpuTemp = enabled, nameof(TaskbarMetrics));
     }
 
     public bool ShowTaskbarGpuTemp
     {
         get => _settings?.ShowTaskbarGpuTemp ?? true;
-        set
-        {
-            if (_settings == null || _settings.ShowTaskbarGpuTemp == value) return;
-            _settings.ShowTaskbarGpuTemp = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowTaskbarGpuTemp, static (settings, enabled) => settings.ShowTaskbarGpuTemp = enabled, nameof(TaskbarMetrics));
     }
 
     public bool ShowMicroCpu
     {
         get => _settings?.ShowMicroCpu ?? true;
-        set
-        {
-            if (_settings == null || _settings.ShowMicroCpu == value) return;
-            _settings.ShowMicroCpu = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowMicroCpu, static (settings, enabled) => settings.ShowMicroCpu = enabled, nameof(MicroMetrics));
     }
 
     public bool ShowMicroGpu
     {
         get => _settings?.ShowMicroGpu ?? true;
-        set
-        {
-            if (_settings == null || _settings.ShowMicroGpu == value) return;
-            _settings.ShowMicroGpu = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowMicroGpu, static (settings, enabled) => settings.ShowMicroGpu = enabled, nameof(MicroMetrics));
     }
 
     public bool ShowMicroRam
     {
         get => _settings?.ShowMicroRam ?? true;
-        set
-        {
-            if (_settings == null || _settings.ShowMicroRam == value) return;
-            _settings.ShowMicroRam = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowMicroRam, static (settings, enabled) => settings.ShowMicroRam = enabled, nameof(MicroMetrics));
     }
 
     public bool ShowMicroVram
     {
         get => _settings?.ShowMicroVram ?? false;
-        set
-        {
-            if (_settings == null || _settings.ShowMicroVram == value) return;
-            _settings.ShowMicroVram = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowMicroVram, static (settings, enabled) => settings.ShowMicroVram = enabled, nameof(MicroMetrics));
     }
 
     public bool ShowMicroCpuTemp
     {
         get => _settings?.ShowMicroCpuTemp ?? true;
-        set
-        {
-            if (_settings == null || _settings.ShowMicroCpuTemp == value) return;
-            _settings.ShowMicroCpuTemp = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowMicroCpuTemp, static (settings, enabled) => settings.ShowMicroCpuTemp = enabled, nameof(MicroMetrics));
     }
 
     public bool ShowMicroGpuTemp
     {
         get => _settings?.ShowMicroGpuTemp ?? true;
-        set
-        {
-            if (_settings == null || _settings.ShowMicroGpuTemp == value) return;
-            _settings.ShowMicroGpuTemp = value;
-            OnPropertyChanged();
-            _ = _settingsManager!.SaveSettingsAsync(_settings);
-        }
+        set => SetStripOption(value, ShowMicroGpuTemp, static (settings, enabled) => settings.ShowMicroGpuTemp = enabled, nameof(MicroMetrics));
     }
 
 }

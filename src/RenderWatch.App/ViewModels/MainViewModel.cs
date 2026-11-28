@@ -35,12 +35,11 @@ public class MainViewModel : ViewModelBase, IDisposable
     private string _toastMessage = string.Empty;
     private bool _isToastVisible;
     private bool _isCompactMode;
-    private bool _isCompactTopmost = true;
     private int _trimCycleCounter;
 
     private double _currentPollingIntervalSec = 0.5;
 
-    private AppSettings _settings = new();
+    private AppSettings _settings = AppSettings.CreateDefault();
     private CancellationTokenSource? _monitoringCts;
     private Task? _monitoringTask;
 
@@ -207,12 +206,6 @@ public class MainViewModel : ViewModelBase, IDisposable
         set => SetField(ref _toastTitle, value);
     }
 
-    public bool IsCompactTopmost
-    {
-        get => _isCompactTopmost;
-        set => SetField(ref _isCompactTopmost, value);
-    }
-
     public bool IsCompactMode
     {
         get => _isCompactMode;
@@ -370,7 +363,6 @@ public class MainViewModel : ViewModelBase, IDisposable
     public ICommand SelectTabCommand { get; }
     public ICommand ToggleMonitoringCommand { get; }
     public ICommand ToggleCompactModeCommand { get; }
-    public ICommand ToggleCompactTopmostCommand { get; }
     public ICommand DismissToastCommand { get; }
     public ICommand ApplyUpdateCommand { get; }
     public ICommand PostponeUpdateCommand { get; }
@@ -443,7 +435,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         };
         Charts = new ChartsViewModel();
         Configuration = new ConfigurationViewModel();
-        Constructor = new DisplayConstructorViewModel(SessionMetrics);
+        Constructor = new DisplayConstructorViewModel();
         Constructor.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is "" or nameof(Constructor.NotchShape) or nameof(Constructor.RingMetric) or
@@ -503,7 +495,6 @@ public class MainViewModel : ViewModelBase, IDisposable
 
         ToggleMonitoringCommand = new RelayCommand(() => IsMonitoring = !IsMonitoring);
         ToggleCompactModeCommand = new RelayCommand(() => IsCompactMode = !IsCompactMode);
-        ToggleCompactTopmostCommand = new RelayCommand(() => IsCompactTopmost = !IsCompactTopmost);
         DismissToastCommand = new RelayCommand(() => IsToastVisible = false);
         ApplyUpdateCommand = new RelayCommand(async () => await AcceptUpdateAsync(), () => IsUpdatePromptVisible && !IsUpdating);
         PostponeUpdateCommand = new RelayCommand(() =>

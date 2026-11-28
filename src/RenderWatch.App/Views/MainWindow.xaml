@@ -32,9 +32,6 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
-        <Style x:Key="BlackCompactSurface" TargetType="Grid" BasedOn="{StaticResource BlackWindowSurface}">
-            <Setter Property="Background" Value="#0A0A0A"/>
-        </Style>
         <Style x:Key="MainPage" TargetType="ContentControl">
             <Setter Property="Content" Value="{Binding CurrentView}"/>
             <Style.Triggers>
@@ -46,9 +43,6 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
-        <DataTemplate x:Key="CompactStripTemplate" DataType="{x:Type vm:MainViewModel}">
-            <views:CompactChartStrip/>
-        </DataTemplate>
 
         <!-- Window Caption Button Styles -->
         <Style x:Key="CaptionButtonStyle" TargetType="Button">
@@ -89,33 +83,6 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Compact Header Button Style with HitTestVisible & Hover States -->
-        <Style x:Key="CompactHeaderBtn" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="7,3"/>
-            <Setter Property="Margin" Value="2,0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#424344"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#363738"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </Window.Resources>
 
     <Grid>
@@ -201,34 +168,6 @@
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="bd" Property="Background" Value="#121212"/>
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#4A4A4A"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Compact Header Button Style with HitTestVisible & Hover States -->
-        <Style x:Key="CompactHeaderBtn" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="7,3"/>
-            <Setter Property="Margin" Value="2,0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#252525"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#181818"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -375,71 +314,6 @@
             </Grid>
         </Grid>
 
-        <!-- ========================================== -->
-        <!-- 2. ULTRA-COMPACT FLOATING WIDGET MODE       -->
-        <!-- ========================================== -->
-        <Grid x:Name="BlackCompactModeGrid"
-              Style="{StaticResource BlackCompactSurface}"
-              Visibility="{Binding IsCompactMode, Converter={StaticResource BoolToVis}}">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="30"/>  <!-- Compact Title Bar with drag & controls -->
-                <RowDefinition Height="*"/>   <!-- 4 Compact Hardware Indicator Cards -->
-            </Grid.RowDefinitions>
-
-            <!-- Compact Title Bar -->
-            <Border Grid.Row="0" Background="#121212" BorderBrush="{StaticResource BlackCardEdge}" BorderThickness="0,0,0,1">
-                <Grid Margin="8,0,4,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-
-                    <!-- Left: Logo & Title (Draggable) -->
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center"
-                                Background="Transparent" MouseLeftButtonDown="OnCompactHeaderMouseDown" MouseMove="OnCompactHeaderMouseMove" Cursor="SizeAll">
-                        <TextBlock Text="PC Watch" Foreground="#A0A0A0" FontWeight="Bold" FontSize="10" FontFamily="{StaticResource FontDisplay}"/>
-                    </StackPanel>
-
-                    <!-- Center: Drag Area -->
-                    <Border Grid.Column="1" Background="Transparent" MouseLeftButtonDown="OnCompactHeaderMouseDown" MouseMove="OnCompactHeaderMouseMove" Cursor="SizeAll"/>
-
-                    <!-- Right: Compact Controls (WindowChrome HitTest Visible) -->
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
-                                WindowChrome.IsHitTestVisibleInChrome="True">
-                        <!-- Pin / Always On Top Toggle -->
-                        <Button Click="OnToggleTopmostClicked"
-                                Style="{StaticResource CompactHeaderBtn}"
-                                ToolTip="Закрепить поверх всех окон">
-                            <TextBlock Text="📌" FontSize="11"
-                                       Foreground="{Binding IsCompactTopmost, Converter={StaticResource HexToBrush}, ConverterParameter='#FFFFFF:#707070'}"/>
-                        </Button>
-
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <Border Grid.Row="1" Padding="5,4" Background="Transparent" MouseLeftButtonDown="OnCompactContentMouseDown">
-                <ContentControl>
-                    <ContentControl.Style>
-                        <Style TargetType="ContentControl">
-                            <Style.Triggers>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding UsesBlackLayout}" Value="True"/>
-                                        <Condition Binding="{Binding IsCompactMode}" Value="True"/>
-                                        <Condition Binding="{Binding IsMinimized}" Value="False"/>
-                                    </MultiDataTrigger.Conditions>
-                                    <Setter Property="Content" Value="{Binding}"/>
-                                    <Setter Property="ContentTemplate" Value="{StaticResource CompactStripTemplate}"/>
-                                </MultiDataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </ContentControl.Style>
-                </ContentControl>
-            </Border>
-        </Grid>
-
         </Grid>
         <Grid x:Name="GraphiteInterface" Visibility="{Binding IsGraphiteStyle, Converter={StaticResource BoolToVis}}">
         <!-- ========================================== -->
@@ -571,66 +445,9 @@
             </Grid>
         </Grid>
 
-        <!-- ========================================== -->
-        <!-- 2. ULTRA-COMPACT FLOATING WIDGET MODE       -->
-        <!-- ========================================== -->
-        <Grid x:Name="CompactModeGrid"
-              Background="{StaticResource GraphiteBackdrop}"
-              Visibility="{Binding IsCompactMode, Converter={StaticResource BoolToVis}}">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="23"/>
-                <RowDefinition Height="*"/>   <!-- 4 Compact Hardware Indicator Cards -->
-            </Grid.RowDefinitions>
-
-            <Border Grid.RowSpan="2" Background="{x:Static ctrl:GraphiteTexture.Grain}" IsHitTestVisible="False"/>
-
-            <Grid Grid.Row="0" Margin="0,0,6,0">
-                <Border Background="Transparent" MouseLeftButtonDown="OnCompactHeaderMouseDown"
-                        MouseMove="OnCompactHeaderMouseMove" Cursor="SizeAll"/>
-                <Button HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnToggleTopmostClicked"
-                        Style="{StaticResource CompactHeaderBtn}" ToolTip="Закрепить поверх всех окон"
-                        AutomationProperties.Name="Закрепить поверх всех окон">
-                    <Path Width="13" Height="13" Stretch="Uniform" StrokeThickness="1.05"
-                          Data="M 9,2 L 14,7 L 11,7 L 8,10 L 8,12 L 4,8 L 6,8 L 9,5 Z M 6,10 L 2,14"
-                          Stroke="{Binding IsCompactTopmost, Converter={StaticResource HexToBrush}, ConverterParameter='#F5F2EA:#ABA9A4'}"/>
-                </Button>
-            </Grid>
-
-            <Border Grid.Row="1" Padding="5,4" Background="Transparent" MouseLeftButtonDown="OnCompactContentMouseDown">
-                <ContentControl>
-                    <ContentControl.Style>
-                        <Style TargetType="ContentControl">
-                            <Style.Triggers>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding IsGraphiteStyle}" Value="True"/>
-                                        <Condition Binding="{Binding IsCompactMode}" Value="True"/>
-                                        <Condition Binding="{Binding IsMinimized}" Value="False"/>
-                                    </MultiDataTrigger.Conditions>
-                                    <Setter Property="Content" Value="{Binding}"/>
-                                    <Setter Property="ContentTemplate" Value="{StaticResource CompactStripTemplate}"/>
-                                </MultiDataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </ContentControl.Style>
-                </ContentControl>
-            </Border>
         </Grid>
-
-        </Grid>
-        <Border Background="#303132" BorderBrush="#555657" BorderThickness="1" CornerRadius="6"
-                Padding="12,9" Margin="12,0,18,16" MaxWidth="340"
-                HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                Visibility="{Binding IsUpdatePromptVisible, Converter={StaticResource BoolToVis}}">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0"
-                            Visibility="{Binding IsUpdating, Converter={StaticResource InverseBoolToVis}}">
-                    <Button Content="Позже" Command="{Binding PostponeUpdateCommand}" Style="{StaticResource MinimalButton}" Padding="8,4" Margin="0,0,5,0"/>
-                    <Button Content="Да" Command="{Binding ApplyUpdateCommand}" Style="{StaticResource AccentButton}" Padding="9,4"/>
-                </StackPanel>
-                <TextBlock Text="{Binding UpdatePromptText}" Foreground="{StaticResource WhiteInk}"
-                           FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/>
-            </DockPanel>
-        </Border>
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource UpdatePromptTemplate}"
+                        HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12,0,18,16" MaxWidth="340"
+                        Visibility="{Binding IsUpdatePromptVisible, Converter={StaticResource BoolToVis}}"/>
     </Grid>
 </Window>

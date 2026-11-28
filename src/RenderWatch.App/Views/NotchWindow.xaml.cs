@@ -75,7 +75,8 @@ public partial class NotchWindow : Window
     {
         _telemetry.ExpireAlerts();
         if (DesktopWindows.ReadDisplay(_anchor) is not { } display) return;
-        if (_isFullscreen(display))
+        bool fullscreen = _isFullscreen(display);
+        if (fullscreen && !_viewModel.Constructor.NotchAlwaysOnTop)
         {
             if (IsVisible)
             {
@@ -92,6 +93,7 @@ public partial class NotchWindow : Window
             Show();
         }
         Align();
+        if (fullscreen) DesktopWindows.RaiseTopmost(new WindowInteropHelper(this).Handle);
     }
 
     private void Align()
