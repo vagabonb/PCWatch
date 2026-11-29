@@ -10,6 +10,26 @@
                 <ResourceDictionary Source="/PCWatch;component/Styles/BlackTheme.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
+        <SolidColorBrush x:Key="OverviewHardwareCaption" Color="#A6A6A6"/>
+        <Style x:Key="OverviewInset" TargetType="Border">
+            <Setter Property="Background" Value="#111111"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="Padding" Value="0,6"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="TemperatureRow" TargetType="Grid">
+            <Setter Property="Margin" Value="0,0,0,10"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="MinHeight" Value="28"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
 
         <Style x:Key="ColorDial" TargetType="Grid">
             <Setter Property="Visibility" Value="Collapsed"/>
@@ -44,6 +64,11 @@
                     <Setter Property="HorizontalAlignment" Value="Left"/>
                     <Setter Property="Margin" Value="18,0,0,0"/>
                 </DataTrigger>
+                <Trigger Property="Text" Value="Недоступно">
+                    <Setter Property="FontSize" Value="13"/>
+                    <Setter Property="FontWeight" Value="Normal"/>
+                    <Setter Property="Foreground" Value="{StaticResource OverviewHardwareCaption}"/>
+                </Trigger>
             </Style.Triggers>
         </Style>
         <Style x:Key="ColorTemperatureIcon" TargetType="Path">
@@ -82,11 +107,11 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer Style="{StaticResource BlackPageScroll}">
         <StackPanel Margin="24,0,24,24">
 
             <Grid Height="{StaticResource BlackOverviewHeaderHeight}">
-                <DockPanel Margin="0,18,8,22">
+                <DockPanel Margin="0,18,0,22">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock x:Name="SystemPowerReadout" Text="{Binding SystemPowerText}" Foreground="#F2F2F2" FontSize="16"
                                    MinWidth="86" Margin="16,0,28,0" TextAlignment="Right" Typography.NumeralAlignment="Tabular"
@@ -99,9 +124,9 @@
             </Grid>
 
             <!-- 3. Equipment Cards Grid (CPU, GPU, RAM, VRAM) with White Miniature Icons & Larger Digits -->
-            <UniformGrid x:Name="HardwareCards" Columns="4" SizeChanged="OnHardwareCardsSizeChanged" Margin="0,0,0,6">
+            <UniformGrid x:Name="HardwareCards" Columns="4" SizeChanged="OnHardwareCardsSizeChanged" Margin="-6,0,-6,0">
                 <!-- CPU Card -->
-                <Border Style="{StaticResource BlackCard}" Padding="18" Margin="0,0,8,10">
+                <Border Style="{StaticResource BlackCard}" Padding="18" Margin="6,0,6,16">
                     <StackPanel>
                         <!-- Header with White Miniature Icon -->
                         <Grid Margin="0,0,0,10">
@@ -109,11 +134,11 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" Width="36" Height="36" Background="#181818" BorderBrush="#2C2C2C" BorderThickness="0" CornerRadius="5" Margin="0,0,10,0">
+                            <Border Grid.Column="0" Width="36" Height="36" Style="{StaticResource HardwareIconSurface}" Margin="0,0,10,0">
                                 <Path Data="{StaticResource IconCpu}" Stroke="#FFFFFF" StrokeThickness="1.4" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="ПРОЦЕССОР" Foreground="#707070" FontSize="10" FontWeight="Bold" FontFamily="{StaticResource FontDisplay}"/>
+                                <TextBlock Text="ПРОЦЕССОР" Foreground="{StaticResource OverviewHardwareCaption}" FontSize="10" FontWeight="Bold" FontFamily="{StaticResource FontDisplay}"/>
                                 <TextBlock Text="CPU" Foreground="#FFFFFF" FontSize="14" FontWeight="Bold"/>
                             </StackPanel>
                         </Grid>
@@ -130,7 +155,7 @@
                         <ctrl:MiniBarGauge Style="{StaticResource BlackReadout}" Value="{Binding CpuPercentValue}" MaxValue="100" Height="3" HorizontalAlignment="Stretch" Margin="0,0,0,16"/>
 
                         <!-- Temperature -->
-                        <Grid Margin="0,0,0,10">
+                        <Grid Style="{StaticResource TemperatureRow}">
                             <TextBlock Style="{StaticResource BlackReadout}" Text="Температура" Foreground="#A0A0A0" FontSize="13" VerticalAlignment="Center"/>
                             <Path Style="{StaticResource ColorTemperatureIcon}" ToolTip="Температура CPU"/>
                             <TextBlock Text="{Binding CpuTempDisplay}" Style="{StaticResource TemperatureValue}"/>
@@ -151,7 +176,7 @@
                 </Border>
 
                 <!-- GPU Card -->
-                <Border Style="{StaticResource BlackCard}" Padding="18" Margin="0,0,8,10">
+                <Border Style="{StaticResource BlackCard}" Padding="18" Margin="6,0,6,16">
                     <StackPanel>
                         <!-- Header with White Miniature Icon -->
                         <Grid Margin="0,0,0,10">
@@ -159,11 +184,11 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" Width="36" Height="36" Background="#181818" BorderBrush="#2C2C2C" BorderThickness="0" CornerRadius="5" Margin="0,0,10,0">
+                            <Border Grid.Column="0" Width="36" Height="36" Style="{StaticResource HardwareIconSurface}" Margin="0,0,10,0">
                                 <Path Data="{StaticResource IconGpu}" Stroke="#FFFFFF" StrokeThickness="1.4" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding GpuName}" TextTrimming="CharacterEllipsis" Foreground="#707070" FontSize="10" FontWeight="Bold" FontFamily="{StaticResource FontDisplay}"/>
+                                <TextBlock Text="{Binding GpuName}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource OverviewHardwareCaption}" FontSize="10" FontWeight="Bold" FontFamily="{StaticResource FontDisplay}"/>
                                 <TextBlock Text="GPU" Foreground="#FFFFFF" FontSize="14" FontWeight="Bold"/>
                             </StackPanel>
                         </Grid>
@@ -180,7 +205,7 @@
                         <ctrl:MiniBarGauge Style="{StaticResource BlackReadout}" Value="{Binding GpuPercentValue}" MaxValue="100" Height="3" HorizontalAlignment="Stretch" Margin="0,0,0,16"/>
 
                         <!-- Temperature -->
-                        <Grid Margin="0,0,0,10">
+                        <Grid Style="{StaticResource TemperatureRow}">
                             <TextBlock Style="{StaticResource BlackReadout}" Text="Температура" Foreground="#A0A0A0" FontSize="13" VerticalAlignment="Center"/>
                             <Path Style="{StaticResource ColorTemperatureIcon}" ToolTip="Температура GPU"/>
                             <TextBlock Text="{Binding GpuTempDisplay}" Style="{StaticResource TemperatureValue}"/>
@@ -201,7 +226,7 @@
                 </Border>
 
                 <!-- RAM Card -->
-                <Border Style="{StaticResource BlackCard}" Padding="18" Margin="0,0,8,10">
+                <Border Style="{StaticResource BlackCard}" Padding="18" Margin="6,0,6,16">
                     <StackPanel>
                         <!-- Header with White Miniature Icon -->
                         <Grid Margin="0,0,0,10">
@@ -209,11 +234,11 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" Width="36" Height="36" Background="#181818" BorderBrush="#2C2C2C" BorderThickness="0" CornerRadius="5" Margin="0,0,10,0">
+                            <Border Grid.Column="0" Width="36" Height="36" Style="{StaticResource HardwareIconSurface}" Margin="0,0,10,0">
                                 <Path Data="{StaticResource IconRam}" Stroke="#FFFFFF" StrokeThickness="1.4" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="ПАМЯТЬ" Foreground="#707070" FontSize="10" FontWeight="Bold" FontFamily="{StaticResource FontDisplay}"/>
+                                <TextBlock Text="ПАМЯТЬ" Foreground="{StaticResource OverviewHardwareCaption}" FontSize="10" FontWeight="Bold" FontFamily="{StaticResource FontDisplay}"/>
                                 <TextBlock Text="RAM" Foreground="#FFFFFF" FontSize="14" FontWeight="Bold"/>
                             </StackPanel>
                         </Grid>
@@ -231,23 +256,12 @@
 
                         <!-- Volume -->
                         <TextBlock Text="Занято / Всего:" Foreground="#A0A0A0" FontSize="13" Margin="0,0,0,6"/>
-                        <TextBlock Foreground="#FFFFFF" FontWeight="SemiBold" FontSize="14" FontFamily="{StaticResource FontDisplay}" TextWrapping="Wrap">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Text" Value="{Binding RamDisplay}"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                                            <Setter Property="Text" Value="{Binding RamCapacityDisplay}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                        <TextBlock Text="{Binding RamCapacityDisplay}" Foreground="#FFFFFF" FontWeight="SemiBold" FontSize="14" FontFamily="{StaticResource FontDisplay}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
 
                 <!-- VRAM Card -->
-                <Border Style="{StaticResource BlackCard}" Padding="18" Margin="0,0,8,10">
+                <Border Style="{StaticResource BlackCard}" Padding="18" Margin="6,0,6,16">
                     <StackPanel>
                         <!-- Header with White Miniature Icon -->
                         <Grid Margin="0,0,0,10">
@@ -255,11 +269,11 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" Width="36" Height="36" Background="#181818" BorderBrush="#2C2C2C" BorderThickness="0" CornerRadius="5" Margin="0,0,10,0">
+                            <Border Grid.Column="0" Width="36" Height="36" Style="{StaticResource HardwareIconSurface}" Margin="0,0,10,0">
                                 <Path Data="{StaticResource IconVram}" Stroke="#FFFFFF" StrokeThickness="1.4" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="ВИДЕОПАМЯТЬ" Foreground="#707070" FontSize="10" FontWeight="Bold" FontFamily="{StaticResource FontDisplay}"/>
+                                <TextBlock Text="ВИДЕОПАМЯТЬ" Foreground="{StaticResource OverviewHardwareCaption}" FontSize="10" FontWeight="Bold" FontFamily="{StaticResource FontDisplay}"/>
                                 <TextBlock Text="VRAM" Foreground="#FFFFFF" FontSize="14" FontWeight="Bold"/>
                             </StackPanel>
                         </Grid>
@@ -277,18 +291,7 @@
 
                         <!-- Volume -->
                         <TextBlock Text="Занято / Всего:" Foreground="#A0A0A0" FontSize="13" Margin="0,0,0,6"/>
-                        <TextBlock Foreground="#FFFFFF" FontWeight="SemiBold" FontSize="14" FontFamily="{StaticResource FontDisplay}" TextWrapping="Wrap">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Text" Value="{Binding VramDisplay}"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                                            <Setter Property="Text" Value="{Binding VramCapacityDisplay}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                        <TextBlock Text="{Binding VramCapacityDisplay}" Foreground="#FFFFFF" FontWeight="SemiBold" FontSize="14" FontFamily="{StaticResource FontDisplay}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
             </UniformGrid>
@@ -396,7 +399,7 @@
                         </Grid.ColumnDefinitions>
 
                         <!-- Icon Badge -->
-                        <Border Grid.Column="0" Width="30" Height="30" Background="#181818" BorderBrush="#2C2C2C" BorderThickness="0" CornerRadius="5" Margin="0,0,10,0">
+                        <Border Grid.Column="0" Width="30" Height="30" Style="{StaticResource HardwareIconSurface}" Margin="0,0,10,0">
                             <Path Data="{StaticResource IconFan}" Stroke="#FFFFFF" StrokeThickness="1.5" Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
 
@@ -426,15 +429,15 @@
                                     </Border>
 
                                     <!-- Fans in Group -->
-                                    <ItemsControl ItemsSource="{Binding Fans}">
+                                    <ItemsControl ItemsSource="{Binding Fans}" Margin="-6,0">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
-                                                <WrapPanel Orientation="Horizontal"/>
+                                                <UniformGrid Columns="2"/>
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Width="376" Background="#111111" BorderBrush="#252525" BorderThickness="0" CornerRadius="5" Padding="12,10" Margin="0,0,12,10">
+                                                <Border Style="{StaticResource OverviewInset}" Margin="6,0,6,10" Background="Transparent">
                                                     <Grid>
                                                         <Grid.RowDefinitions>
                                                             <RowDefinition Height="Auto"/>
@@ -448,9 +451,7 @@
                                                                 <ColumnDefinition Width="Auto"/>
                                                             </Grid.ColumnDefinitions>
 
-                                                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding DisplayName}" Foreground="#FFFFFF" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                                            </StackPanel>
+                                                            <TextBlock Text="{Binding DisplayName}" Foreground="#FFFFFF" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding DisplayName}"/>
 
                                                             <!-- Speed / RPM (Pure white, bold) -->
                                                             <TextBlock Grid.Column="1" Text="{Binding RpmDisplay}" Foreground="#FFFFFF" FontWeight="SemiBold" FontSize="13" FontFamily="{StaticResource FontDisplay}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0"/>
@@ -469,9 +470,9 @@
                     </ItemsControl>
 
                     <!-- Fallback Banner (Visible when HasFans == False) -->
-                    <Border Visibility="{Binding HasFans, Converter={StaticResource InverseBoolToVis}}" Background="#111111" BorderBrush="#252525" BorderThickness="0" CornerRadius="5" Padding="14,10">
+                    <Border Visibility="{Binding HasFans, Converter={StaticResource InverseBoolToVis}}" Style="{StaticResource OverviewInset}">
                         <StackPanel Orientation="Horizontal">
-                            <Border Width="26" Height="26" Background="#1A1A1A" CornerRadius="4" Margin="0,0,10,0">
+                            <Border Width="26" Height="26" Style="{StaticResource HardwareIconSurface}" CornerRadius="4" Margin="0,0,10,0">
                                 <Path Data="{StaticResource IconFan}" Stroke="#707070" StrokeThickness="1.5" Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
@@ -490,7 +491,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- Card 1: Автозапуск с Windows -->
-                <Border Grid.Column="0" Style="{StaticResource BlackCard}" Padding="18,16" Margin="0,0,8,0">
+                <Border Grid.Column="0" Style="{StaticResource BlackCard}" Padding="18,16" Margin="0,0,6,0">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -499,7 +500,7 @@
 
                         <!-- Description -->
                         <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
-                            <TextBlock Text="АВТОЗАПУСК С WINDOWS" Foreground="#707070" FontSize="10" FontWeight="Bold" FontFamily="{StaticResource FontDisplay}" Margin="0,0,0,3"/>
+                            <TextBlock Text="АВТОЗАПУСК С WINDOWS" Foreground="{StaticResource OverviewHardwareCaption}" FontSize="10" FontWeight="Bold" FontFamily="{StaticResource FontDisplay}" Margin="0,0,0,3"/>
                             <TextBlock Text="Запуск на панель задач при входе в систему (без окна UAC)" Foreground="#D0D0D0" FontSize="12" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
 
@@ -577,7 +578,7 @@
                 </Border>
 
                 <!-- Card 2: Цветовая тема панели задач -->
-                <Border Grid.Column="1" Style="{StaticResource BlackCard}" Padding="18,16" Margin="8,0,0,0">
+                <Border Grid.Column="1" Style="{StaticResource BlackCard}" Padding="18,16" Margin="6,0,0,0">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -586,7 +587,7 @@
 
                         <!-- Left: Description -->
                         <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
-                            <TextBlock Text="ЦВЕТОВАЯ ТЕМА ПАНЕЛИ ЗАДАЧ" Foreground="#707070" FontSize="10" FontWeight="Bold" FontFamily="{StaticResource FontDisplay}" Margin="0,0,0,3"/>
+                            <TextBlock Text="ЦВЕТОВАЯ ТЕМА ПАНЕЛИ ЗАДАЧ" Foreground="{StaticResource OverviewHardwareCaption}" FontSize="10" FontWeight="Bold" FontFamily="{StaticResource FontDisplay}" Margin="0,0,0,3"/>
                             <TextBlock Text="Цвет цифр виджета для тёмной или светлой темы" Foreground="#D0D0D0" FontSize="12" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
 
@@ -665,7 +666,7 @@
             </Grid>
 
             <!-- 6. Bottom Sensor Details Badge -->
-            <Border Background="#121212" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="0" CornerRadius="5" Padding="16,12">
+            <Border Style="{StaticResource BlackCard}" Padding="16,12">
                 <Grid>
                     <TextBlock Text="Активные датчики телеметрии:" Foreground="{StaticResource BrushTextMuted}" FontSize="12"/>
                     <TextBlock Text="{Binding SensorSources}" Foreground="#FFFFFF" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right"/>
@@ -681,10 +682,10 @@
                     </Grid.ColumnDefinitions>
                     <!-- Left: Polling Interval Switcher (1s, 3s, 5s) -->
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="Интервал опроса:" Foreground="{StaticResource BrushTextMuted}" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <TextBlock Text="Интервал опроса" Foreground="{StaticResource BrushTextMuted}" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0"/>
 
                         <!-- 0.1s Button -->
-                        <Button Content="0.1 сек"
+                        <Button Content="0,1 с"
                                 Command="{Binding DataContext.SetIntervalCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                 CommandParameter="0.1">
                             <Button.Style>
@@ -705,7 +706,7 @@
                         </Button>
 
                         <!-- 0.5s Button -->
-                        <Button Content="0.5 сек"
+                        <Button Content="0,5 с"
                                 Command="{Binding DataContext.SetIntervalCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                 CommandParameter="0.5">
                             <Button.Style>
@@ -726,7 +727,7 @@
                         </Button>
 
                         <!-- 1s Button -->
-                        <Button Content="1 сек"
+                        <Button Content="1 с"
                                 Command="{Binding DataContext.SetIntervalCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                 CommandParameter="1">
                             <Button.Style>
@@ -747,7 +748,7 @@
                         </Button>
 
                         <!-- 3s Button -->
-                        <Button Content="3 сек"
+                        <Button Content="3 с"
                                 Command="{Binding DataContext.SetIntervalCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                 CommandParameter="3">
                             <Button.Style>
@@ -768,7 +769,7 @@
                         </Button>
 
                         <!-- 5s Button -->
-                        <Button Content="5 сек"
+                        <Button Content="5 с"
                                 Command="{Binding DataContext.SetIntervalCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                 CommandParameter="5">
                             <Button.Style>

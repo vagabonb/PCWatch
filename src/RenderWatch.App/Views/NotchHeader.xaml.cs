@@ -7,8 +7,21 @@ namespace RenderWatch.App.Views;
 public partial class NotchHeader : UserControl
 {
     public const double RingWidth = 34;
-    public const double IslandWidth = 128;
+    public const double IslandWidth = 92;
+    public const double IslandHeight = 20;
+    public const double SideIslandWidth = 38;
+    public const double SideIslandHeight = 44;
     public const double MemoryBarWidth = 108;
+    public const double MemoryBarHeight = 11;
+
+    public static readonly DependencyProperty IsVerticalProperty =
+        DependencyProperty.Register(nameof(IsVertical), typeof(bool), typeof(NotchHeader));
+
+    public bool IsVertical
+    {
+        get => (bool)GetValue(IsVerticalProperty);
+        set => SetValue(IsVerticalProperty, value);
+    }
 
     public static readonly DependencyProperty UseTransparentSurfaceProperty =
         DependencyProperty.Register(nameof(UseTransparentSurface), typeof(bool), typeof(NotchHeader));
@@ -21,10 +34,10 @@ public partial class NotchHeader : UserControl
 
     public NotchHeader() => InitializeComponent();
 
-    internal static double WidthFor(NotchLayout layout) => layout switch
+    internal static double WidthFor(NotchLayout layout, bool vertical) => layout switch
     {
-        NotchLayout.Island => IslandWidth,
-        NotchLayout.MemoryBar => MemoryBarWidth,
+        NotchLayout.Island => vertical ? SideIslandWidth : IslandWidth,
+        NotchLayout.MemoryBar => vertical ? MemoryBarHeight : MemoryBarWidth,
         _ => RingWidth
     };
 

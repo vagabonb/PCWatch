@@ -30,6 +30,16 @@
             <Setter Property="Margin" Value="0,0,0,16"/>
         </Style>
 
+        <Style x:Key="SpecInset" TargetType="Border">
+            <Setter Property="Background" Value="#181818"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Background" Value="#0DFFFFFF"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- Subcard / Detail Box -->
         <Style x:Key="DetailItemBox" TargetType="Border">
             <Setter Property="Background" Value="Transparent"/>
@@ -71,8 +81,18 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,20,24,24">
-        <StackPanel MaxWidth="1140">
+    <ScrollViewer Style="{StaticResource BlackPageScroll}" Padding="24,18,24,24">
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="MaxWidth" Value="1140"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                            <Setter Property="MaxWidth" Value="Infinity"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
 
             <!-- ============================================== -->
             <!-- 1. HEADER & ACTION BUTTONS                     -->
@@ -117,7 +137,7 @@
             <Grid Margin="0,0,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="12"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
@@ -130,7 +150,7 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" Width="36" Height="36" Background="#1E1E1E" CornerRadius="5" Margin="0,0,12,0" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Border Grid.Column="0" Width="36" Height="36" Style="{StaticResource HardwareIconSurface}" Margin="0,0,12,0" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Path Data="M 4,4 h 16 v 16 h -16 z M 8,8 h 8 v 8 h -8 z M 7,1 v 3 M 12,1 v 3 M 17,1 v 3 M 7,20 v 3 M 12,20 v 3 M 17,20 v 3 M 1,7 h 3 M 1,12 h 3 M 1,17 h 3 M 20,7 h 3 M 20,12 h 3 M 20,17 h 3"
                                       Style="{StaticResource HardwareIcon}" Tag="{x:Static ctrl:TelemetryPalette.Blue}" StrokeThickness="1.2" Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
@@ -200,28 +220,21 @@
                 <!-- CARD 2: ОПЕРАТИВНАЯ ПАМЯТЬ (RAM) -->
                 <Border Grid.Column="2" Style="{StaticResource SpecCard}">
                     <StackPanel>
-                        <!-- Card Header with Channel Badge -->
+                        <!-- Memory header -->
                         <Grid Margin="0,0,0,16">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" Width="36" Height="36" Background="#1E1E1E" CornerRadius="5" Margin="0,0,12,0" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Border Grid.Column="0" Width="36" Height="36" Style="{StaticResource HardwareIconSurface}" Margin="0,0,12,0" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Path Data="M 2,6 h 20 v 11 h -8 v 2 h -2 v -2 h -10 z M 4,8 h 3 v 5 h -3 z M 9,8 h 3 v 5 h -3 z M 14,8 h 3 v 5 h -3 z M 19,8 h 1 v 5 h -1 z M 3,18 h 6 M 13,18 h 7"
                                       Style="{StaticResource HardwareIcon}" Tag="{x:Static ctrl:TelemetryPalette.Violet}" StrokeThickness="1.2" Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="ОПЕРАТИВНАЯ ПАМЯТЬ" Foreground="{StaticResource BrushTextMuted}" FontSize="10" FontWeight="SemiBold"/>
-                                <TextBlock Text="{Binding Config.RamTotalCapacity, StringFormat='{}{0} Общий объем'}" Foreground="#FFFFFF" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                <TextBlock Text="{Binding Config.RamTotalCapacity}" Foreground="#FFFFFF" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,0"/>
                             </StackPanel>
-                            <!-- Prominent Channel Mode Badge -->
-                            <Border Grid.Column="2" Style="{StaticResource ChannelBadge}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="⚡" FontSize="11" Foreground="#FFFFFF" Margin="0,0,4,0"/>
-                                    <TextBlock Text="{Binding Config.RamChannelBadge}" Foreground="#FFFFFF" FontSize="11" FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </Border>
                         </Grid>
 
                         <!-- Details Grid -->
@@ -239,7 +252,7 @@
                             <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource DetailItemBox}">
                                 <StackPanel>
                                     <TextBlock Text="РЕЖИМ КАНАЛОВ" Foreground="{StaticResource BrushTextMuted}" FontSize="10" FontWeight="SemiBold"/>
-                                    <TextBlock Text="{Binding Config.RamChannelMode}" Foreground="#FFFFFF" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    <TextBlock Text="{Binding Config.RamChannelBadge}" Foreground="#FFFFFF" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,3,0,0"/>
                                 </StackPanel>
                             </Border>
 
@@ -281,7 +294,7 @@
             <Grid Margin="0,0,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="12"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
@@ -294,7 +307,7 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" Width="36" Height="36" Background="#1E1E1E" CornerRadius="5" Margin="0,0,12,0" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Border Grid.Column="0" Width="36" Height="36" Style="{StaticResource HardwareIconSurface}" Margin="0,0,12,0" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Path Data="M 3,3 h 18 v 18 h -18 z M 6,6 h 4 v 4 h -4 z M 14,6 h 4 v 2 h -4 z M 14,10 h 4 v 2 h -4 z M 6,14 h 6 v 4 h -6 z M 15,15 h 3 v 3 h -3 z"
                                       Style="{StaticResource HardwareIcon}" Tag="{x:Static ctrl:TelemetryPalette.Violet}" StrokeThickness="1.2" Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
@@ -355,7 +368,7 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" Width="36" Height="36" Background="#1E1E1E" CornerRadius="5" Margin="0,0,12,0" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Border Grid.Column="0" Width="36" Height="36" Style="{StaticResource HardwareIconSurface}" Margin="0,0,12,0" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Path Data="M 2,5 h 20 v 14 h -20 z M 2,2 v 18 M 8,9 a 3,3 0 1 0 0.1,0 M 16,9 a 3,3 0 1 0 0.1,0 M 8,12 h 0.01 M 16,12 h 0.01 M 5,19 v 3 h 7 v -3"
                                       Style="{StaticResource HardwareIcon}" Tag="{x:Static ctrl:TelemetryPalette.Green}" StrokeThickness="1.2" Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
@@ -413,7 +426,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Width="36" Height="36" Background="#1E1E1E" CornerRadius="5" Margin="0,0,12,0" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Border Grid.Column="0" Width="36" Height="36" Style="{StaticResource HardwareIconSurface}" Margin="0,0,12,0" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Path Data="M 3,4 h 18 v 6 h -18 z M 3,14 h 18 v 6 h -18 z M 17,7 h 2 M 17,17 h 2 M 14,7 h 1 M 14,17 h 1"
                                   Style="{StaticResource HardwareIcon}" Tag="{x:Static ctrl:TelemetryPalette.Cyan}" StrokeThickness="1.2" Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -434,7 +447,7 @@
                     <ItemsControl ItemsSource="{Binding Config.PhysicalDisks}" Margin="0,0,0,14">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="#181818" BorderBrush="#262626" BorderThickness="0" CornerRadius="5" Padding="14,10" Margin="0,0,0,8">
+                                <Border Style="{StaticResource SpecInset}" Padding="14,10" Margin="0,0,0,8">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
@@ -526,7 +539,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Width="36" Height="36" Background="#1E1E1E" CornerRadius="5" Margin="0,0,12,0" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Border Grid.Column="0" Width="36" Height="36" Style="{StaticResource HardwareIconSurface}" Margin="0,0,12,0" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Path Data="M 11,2 L 3,13 h 7 l -2,9 l 10,-12 h -7 l 3,-8 z"
                                   Fill="#FFFFFF" Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -606,7 +619,7 @@
                     <ItemsControl ItemsSource="{Binding Config.RamModules}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="#141414" BorderBrush="#222222" BorderThickness="0" CornerRadius="4" Padding="12,10" Margin="0,0,0,6">
+                                <Border Style="{StaticResource SpecInset}" Padding="12,10" Margin="0,0,0,6">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="220"/>

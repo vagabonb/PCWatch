@@ -13,7 +13,17 @@
     </UserControl.Resources>
 
 
-    <Grid Margin="24,18,24,20">
+    <Grid>
+        <Grid.Style>
+            <Style TargetType="Grid">
+                <Setter Property="Margin" Value="24,18,24,20"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                        <Setter Property="Margin" Value="24,18,32,20"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Grid.Style>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -25,10 +35,10 @@
         <!-- Polling interval -->
         <Border Grid.Row="1" Style="{StaticResource BlackCard}" Padding="16,10" Margin="0,0,0,16">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="Интервал опроса:" Foreground="{StaticResource BrushTextMuted}" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <TextBlock Text="Интервал опроса" Foreground="{StaticResource BrushTextMuted}" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0"/>
 
                 <!-- 0.1s Button -->
-                <Button Content="0.1 сек"
+                <Button Content="0,1 с"
                         Command="{Binding DataContext.SetIntervalCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                         CommandParameter="0.1">
                     <Button.Style>
@@ -49,7 +59,7 @@
                 </Button>
 
                 <!-- 0.5s Button -->
-                <Button Content="0.5 сек"
+                <Button Content="0,5 с"
                         Command="{Binding DataContext.SetIntervalCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                         CommandParameter="0.5">
                     <Button.Style>
@@ -70,7 +80,7 @@
                 </Button>
 
                 <!-- 1s Button -->
-                <Button Content="1 сек"
+                <Button Content="1 с"
                         Command="{Binding DataContext.SetIntervalCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                         CommandParameter="1">
                     <Button.Style>
@@ -91,7 +101,7 @@
                 </Button>
 
                 <!-- 3s Button -->
-                <Button Content="3 сек"
+                <Button Content="3 с"
                         Command="{Binding DataContext.SetIntervalCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                         CommandParameter="3">
                     <Button.Style>
@@ -112,7 +122,7 @@
                 </Button>
 
                 <!-- 5s Button -->
-                <Button Content="5 сек"
+                <Button Content="5 с"
                         Command="{Binding DataContext.SetIntervalCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                         CommandParameter="5">
                     <Button.Style>

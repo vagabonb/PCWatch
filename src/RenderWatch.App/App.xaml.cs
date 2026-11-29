@@ -90,6 +90,7 @@ public partial class App : Application
                 settingsManager,
                 notificationService,
                 launcher);
+            settingsManager.SaveFailed += () => Dispatcher.InvokeAsync(mainViewModel.ShowSettingsSaveFailure);
 
             // Create Main Window immediately so UI appears with zero lag
             _mainWindow = new MainWindow(mainViewModel);
@@ -126,32 +127,10 @@ public partial class App : Application
                 _mainWindow.Show();
                 _mainWindow.Activate();
                 _mainWindow.Focus();
-                RenderWatch.App.Utils.MemoryOptimizer.Trim();
             }
 
             // Asynchronously load settings, profiles, and start hardware telemetry loop
             _ = mainViewModel.InitializeAsync();
-
-            // Periodic memory trimming every 45s keeps RAM minimal (especially on Intel laptops)
-            var memTrimTimer = new System.Windows.Threading.DispatcherTimer
-            {
-                Interval = TimeSpan.FromSeconds(20)
-            };
-            memTrimTimer.Tick += (_, _) =>
-            {
-                RenderWatch.App.Utils.MemoryOptimizer.Trim();
-            };
-            memTrimTimer.Start();
-
-            // Initial post-startup trim after WPF themes and monitoring are loaded
-            Task.Delay(3000).ContinueWith(_ =>
-            {
-                try
-                {
-                    Current?.Dispatcher.Invoke(() => RenderWatch.App.Utils.MemoryOptimizer.Trim());
-                }
-                catch { }
-            });
         }
         catch (Exception ex)
         {

@@ -6,7 +6,12 @@ public class AppearanceLayout
     public bool IsMainMaximized { get; set; }
     public WindowPlacement? Compact { get; set; }
     public WindowPlacement? Micro { get; set; }
+    public NotchPlacement? Notch { get; set; }
 }
+
+public enum NotchEdge { Top, Left, Right }
+
+public sealed record NotchPlacement(NotchEdge Edge, double Offset, int MonitorX, int MonitorY);
 
 public class WindowPlacement
 {

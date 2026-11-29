@@ -207,11 +207,9 @@ public class MetricGraphControl : FrameworkElement
     private static readonly Typeface TitleTypeface = new(new FontFamily("Segoe UI Variable Display, Segoe UI, sans-serif"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
     private static readonly Typeface ValueTypeface = new(new FontFamily("Segoe UI Variable Display, Segoe UI, sans-serif"), FontStyles.Normal, FontWeights.Light, FontStretches.Normal);
     private static readonly Typeface AxisTypeface = new(new FontFamily("Segoe UI Variable Text, Segoe UI, sans-serif"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
-    private static readonly Brush TextMutedBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#B8B7B1"));
 
     private static readonly Brush TextWhiteBrush = new SolidColorBrush(Colors.White);
     private static readonly Brush TextSecondaryBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#D0CEC6"));
-    private static readonly Brush AxisLabelBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#B0B0B0"));
     static MetricGraphControl()
     {
         CardBrush.Freeze();
@@ -221,13 +219,11 @@ public class MetricGraphControl : FrameworkElement
         TopBoundaryPen.Freeze();
         GridPen.Freeze();
         BasePen.Freeze();
-        TextMutedBrush.Freeze();
         AxisLinePen.Freeze();
         LinePen.Freeze();
         FillBrush.Freeze();
         TextWhiteBrush.Freeze();
         TextSecondaryBrush.Freeze();
-        AxisLabelBrush.Freeze();
     }
 
     protected override void OnRender(DrawingContext dc)
@@ -312,13 +308,14 @@ public class MetricGraphControl : FrameworkElement
 
         dc.DrawText(value, new Point(valueX, paddingTop + (showDetails ? 0 : 2)));
 
-        double graphLeft = paddingH + (mini ? (IsTransferRate ? 54 : 30) :
-            flatChart ? (IsTransferRate ? 80 : 46) : IsTransferRate ? 70 : 38);
+        double graphLeft = paddingH + (mini ? 54 : 72);
         double graphRight = w - paddingH - 4;
         double graphWidth = graphRight - graphLeft;
-        var axisTypeface = flatChart ? ValueTypeface : AxisTypeface;
-        var footer = FormatText(stats, flatChart ? 12 : showDetails ? 10.5 : 9.5,
-            flatChart ? TextSecondaryBrush : TextMutedBrush, axisTypeface);
+        if (graphWidth <= 20) return;
+        var footer = FormatText(stats, w < 310 ? 10.5 : 11.5, TextSecondaryBrush, AxisTypeface);
+        footer.MaxTextWidth = Math.Max(1, graphRight - paddingH);
+        footer.MaxLineCount = 1;
+        footer.Trimming = TextTrimming.CharacterEllipsis;
         var temperature = showDetails && TemperatureText is { Length: > 0 } text
             ? FormatText(text == "Недоступно" ? "— °C" : text, 18, TextWhiteBrush, TitleTypeface)
             : null;
@@ -331,7 +328,7 @@ public class MetricGraphControl : FrameworkElement
 
         if (showDetails)
         {
-            double footerX = IsTransferRate ? paddingH : graphLeft;
+            double footerX = paddingH;
             if (temperature != null)
             {
                 dc.DrawText(temperature, new Point(graphLeft, graphBottom + 8));
@@ -341,7 +338,7 @@ public class MetricGraphControl : FrameworkElement
         }
         else if (flatChart)
         {
-            dc.DrawText(footer, new Point(IsTransferRate ? paddingH : graphLeft, graphBottom + 10));
+            dc.DrawText(footer, new Point(paddingH, graphBottom + 10));
         }
         else if (!mini)
         {
@@ -371,9 +368,9 @@ public class MetricGraphControl : FrameworkElement
             dc.DrawLine(pen, new Point(graphLeft, y), new Point(graphRight, y));
             var tickText = IsTransferRate ? $"{scaleMax * fraction / divisor:0.#}{unit}" : $"{scaleMax * fraction:F0}{unit}";
             var label = new FormattedText(tickText, CultureInfo.InvariantCulture,
-                FlowDirection.LeftToRight, axisTypeface, mini ? 8 : flatChart ? 11 : tick == 1 ? 9 : 9.5,
-                flatChart ? TextSecondaryBrush : tick == 1 ? TextMutedBrush : AxisLabelBrush, dpi);
-            dc.DrawText(label, new Point(graphLeft - label.Width - 6, y - (flatChart ? label.Height / 2 : 6)));
+                FlowDirection.LeftToRight, AxisTypeface, mini ? 8 : 10.5,
+                TextSecondaryBrush, dpi);
+            dc.DrawText(label, new Point(graphLeft - label.Width - 6, y - label.Height / 2));
         }
 
         if (!hasData) return;

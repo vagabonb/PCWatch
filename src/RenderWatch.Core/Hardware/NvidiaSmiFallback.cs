@@ -123,21 +123,7 @@ public class NvidiaSmiFallback : IHardwareMonitor
                         metrics.GpuClockMhz = clock;
 
                     if (double.TryParse(parts[7].Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double power))
-                    {
-                        if ((power >= 450.0 && power <= 620.0) ||
-                            (power > 300.0 && (metrics.GpuUsagePercent.GetValueOrDefault(0) < 15 || metrics.GpuTemperatureC.GetValueOrDefault(0) < 55)))
-                        {
-                            metrics.GpuPowerWatts = 0.0;
-                        }
-                        else if (power > 0.0 && power <= 650.0)
-                        {
-                            metrics.GpuPowerWatts = power;
-                        }
-                        else
-                        {
-                            metrics.GpuPowerWatts = 0.0;
-                        }
-                    }
+                        metrics.GpuPowerWatts = power;
 
                     _cachedMetrics = metrics;
                     _lastQueryTime = now;

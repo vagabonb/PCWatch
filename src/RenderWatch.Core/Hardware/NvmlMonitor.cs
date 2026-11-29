@@ -205,24 +205,8 @@ public class NvmlMonitor : IHardwareMonitor
             }
 
             // 4. Power Usage (in milliwatts)
-            if (Imports.DeviceGetPowerUsage(_deviceHandle, out uint powerMilliWatts) == NvmlReturn.Success)
-            {
-                double watts = powerMilliWatts / 1000.0;
-                // Guard against known NVIDIA mobile Runtime D3 sleep glitch (reports ~590,000 mW / 590W in D3 state)
-                if ((watts >= 450.0 && watts <= 620.0) ||
-                    (watts > 300.0 && (metrics.GpuUsagePercent.GetValueOrDefault(0) < 15 || metrics.GpuTemperatureC.GetValueOrDefault(0) < 55)))
-                {
-                    metrics.GpuPowerWatts = 0.0;
-                }
-                else if (watts > 0.0 && watts <= 650.0)
-                {
-                    metrics.GpuPowerWatts = Math.Round(watts, 1);
-                }
-                else
-                {
-                    metrics.GpuPowerWatts = 0.0;
-                }
-            }
+            if (Imports.DeviceGetPowerUsage(_deviceHandle, out uint powerMilliWatts) == NvmlReturn.Success && powerMilliWatts != uint.MaxValue)
+                metrics.GpuPowerWatts = Math.Round(powerMilliWatts / 1000.0, 1);
 
             // 5. Graphics Clock (type 0 = NVML_CLOCK_GRAPHICS, type 1 = NVML_CLOCK_SM)
             uint clockMhz = 0;

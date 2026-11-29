@@ -222,7 +222,7 @@ public partial class MainWindow : Window
             Activate();
         }
         UpdateFloatingPin();
-        _ = _viewModel.SaveWindowLayoutAsync();
+        _ = _viewModel.SaveSettingsAsync();
     }
 
     private void ShowCompactWindow()
@@ -270,11 +270,15 @@ public partial class MainWindow : Window
         else StoreMainWindowLayout();
         try
         {
-            await _viewModel.SaveWindowLayoutAsync();
+            await _viewModel.SaveSettingsAsync();
         }
         catch (Exception exception)
         {
             System.Diagnostics.Debug.WriteLine(exception);
+            _savingBeforeClose = false;
+            if (!IsVisible) RestoreFromTray();
+            _viewModel.ShowSettingsSaveFailure();
+            return;
         }
         _floatingPinTimer.Stop();
         _closingAfterSave = true;
@@ -337,7 +341,6 @@ public partial class MainWindow : Window
         _microWindow.PositionNearTray();
         _microWindow.Show();
         UpdateFloatingPin();
-        RenderWatch.App.Utils.MemoryOptimizer.Trim();
     }
 
     public void RestoreFromMicroWindow()
@@ -349,7 +352,6 @@ public partial class MainWindow : Window
         WindowState = WindowState.Normal;
         Activate();
         BringIntoView();
-        RenderWatch.App.Utils.MemoryOptimizer.Trim();
     }
 
     public void MinimizeToTaskbarStrip()
@@ -373,7 +375,6 @@ public partial class MainWindow : Window
         }
 
         _taskbarStripWindow.Start();
-        RenderWatch.App.Utils.MemoryOptimizer.Trim();
     }
 
     public void RestoreFromTaskbarStrip()
@@ -419,7 +420,6 @@ public partial class MainWindow : Window
         _taskbarStripWindow?.Stop();
         _viewModel.IsMinimized = true;
         Hide();
-        RenderWatch.App.Utils.MemoryOptimizer.Trim();
         _trayManager?.ShowNotification("PC Watch", "Приложение свёрнуто в системный трей и продолжает работу в фоне.");
     }
 

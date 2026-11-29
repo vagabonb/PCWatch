@@ -1,6 +1,5 @@
-using System.Text;
-using System.Text.Json;
 using RenderWatch.Core.Models;
+using RenderWatch.Core.Storage;
 
 namespace RenderWatch.Core.Settings;
 
@@ -9,6 +8,7 @@ public class JsonSettingsManager : ISettingsManager
     private readonly string _filePath;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private AppSettings? _cachedSettings;
+    public event Action? SaveFailed;
 
     public JsonSettingsManager(string? customPath = null)
     {
@@ -31,33 +31,17 @@ public class JsonSettingsManager : ISettingsManager
         {
             if (_cachedSettings != null) return _cachedSettings;
 
-            if (File.Exists(_filePath))
+            var settings = await JsonDataFile.ReadAsync<AppSettings>(_filePath);
+            if (settings is null)
             {
-                try
-                {
-                    string json = await File.ReadAllTextAsync(_filePath, Encoding.UTF8);
-                    var settings = JsonSerializer.Deserialize<AppSettings>(json);
-                    if (settings != null)
-                    {
-                        // Ensure built-in default profiles are present
-                        EnsureDefaultProfiles(settings);
-                        _cachedSettings = settings;
-                        return settings;
-                    }
-                }
-                catch
-                {
-                    try
-                    {
-                        File.Copy(_filePath, _filePath + ".corrupt.bak", overwrite: true);
-                    }
-                    catch { }
-                }
+                settings = AppSettings.CreateDefault();
+                await JsonDataFile.WriteAsync(_filePath, settings);
             }
-
-            _cachedSettings = AppSettings.CreateDefault();
-            await SaveInternalAsync(_cachedSettings);
-            return _cachedSettings;
+            else
+            {
+                EnsureDefaultProfiles(settings);
+            }
+            return _cachedSettings = settings;
         }
         finally
         {
@@ -70,8 +54,13 @@ public class JsonSettingsManager : ISettingsManager
         await _lock.WaitAsync();
         try
         {
+            await JsonDataFile.WriteAsync(_filePath, settings);
             _cachedSettings = settings;
-            await SaveInternalAsync(settings);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SaveFailed?.Invoke();
+            throw;
         }
         finally
         {
@@ -79,18 +68,9 @@ public class JsonSettingsManager : ISettingsManager
         }
     }
 
-    private async Task SaveInternalAsync(AppSettings settings)
-    {
-        string dir = Path.GetDirectoryName(_filePath)!;
-        if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
-
-        var options = new JsonSerializerOptions { WriteIndented = true };
-        string json = JsonSerializer.Serialize(settings, options);
-        await File.WriteAllTextAsync(_filePath, json, Encoding.UTF8);
-    }
-
     private static void EnsureDefaultProfiles(AppSettings settings)
     {
+        settings.Profiles ??= [];
         var defaults = RenderProfile.GetDefaultProfiles();
         foreach (var def in defaults)
         {

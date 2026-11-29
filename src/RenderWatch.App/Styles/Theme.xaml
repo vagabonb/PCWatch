@@ -7,7 +7,8 @@
     <sys:Double x:Key="BlackOverviewHeaderHeight">80</sys:Double>
     <sys:Double x:Key="GraphiteOverviewHeaderHeight">100</sys:Double>
     <SolidColorBrush x:Key="ColorWindowBackground" Color="#191919"/>
-    <SolidColorBrush x:Key="ColorCardFill" Color="#151515"/>
+    <SolidColorBrush x:Key="ColorCardFill" Color="#222222"/>
+    <SolidColorBrush x:Key="ColorSelectionFill" Color="#294A6B"/>
 
     <conv:AnyVisibleConverter x:Key="AnyVisible"/>
     <conv:AllHiddenToVisibilityConverter x:Key="AllHiddenToVisibility"/>

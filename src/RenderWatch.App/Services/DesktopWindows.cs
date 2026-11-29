@@ -12,9 +12,16 @@ internal static class DesktopWindows
     private const uint ExtendedFrameBounds = 9;
     private const uint Cloaked = 14;
 
-    internal static Display? ReadDisplay(nint anchor)
+    internal static Display? ReadDisplay(nint anchor) => ReadMonitor(MonitorFromWindow(anchor, NearestMonitor));
+
+    internal static Display? ReadDisplayAt(PixelPoint point) => ReadMonitor(MonitorFromPoint(point, NearestMonitor));
+
+    internal static PixelPoint? ReadCursor() => GetCursorPos(out var point) ? point : null;
+
+    internal static PixelRect? ReadWindowBounds(nint window) => GetWindowRect(window, out var bounds) ? bounds : null;
+
+    private static Display? ReadMonitor(nint monitor)
     {
-        nint monitor = MonitorFromWindow(anchor, NearestMonitor);
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
         return GetMonitorInfo(monitor, ref info) ? new Display(monitor, info.Bounds, info.WorkArea) : null;
     }
@@ -62,16 +69,16 @@ internal static class DesktopWindows
         if (window != 0) SetWindowPos(window, new nint(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200);
     }
 
-    internal static void Align(nint window, PixelRect workArea, int topInset)
+    internal static void MoveTo(nint window, PixelRect bounds, int x, int y)
     {
-        if (!GetWindowRect(window, out var bounds)) return;
-        int x = workArea.Left + (workArea.Width - bounds.Width) / 2;
-        int y = workArea.Top + topInset;
         if (bounds.Left != x || bounds.Top != y)
             SetWindowPos(window, 0, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010); // Keep size, stacking order and focus.
     }
 
     internal readonly record struct Display(nint Handle, PixelRect Bounds, PixelRect WorkArea);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal readonly record struct PixelPoint(int X, int Y);
 
     [StructLayout(LayoutKind.Sequential)]
     internal readonly record struct PixelRect(int Left, int Top, int Right, int Bottom)
@@ -91,6 +98,11 @@ internal static class DesktopWindows
 
     [DllImport("user32.dll")]
     private static extern nint MonitorFromWindow(nint window, uint flags);
+    [DllImport("user32.dll")]
+    private static extern nint MonitorFromPoint(PixelPoint point, uint flags);
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out PixelPoint point);
     [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);

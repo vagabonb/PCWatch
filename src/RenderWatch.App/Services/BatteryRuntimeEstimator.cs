@@ -4,30 +4,24 @@ internal sealed class BatteryRuntimeEstimator
 {
     private const double TimeConstantMs = 30_000;
     private const long ResetGapMs = 90_000;
-    private long? _lastDischargeTime;
-    private double? _averageWatts;
-    private double? _averageWindowsSeconds;
+    private SmoothedReading _watts;
+    private SmoothedReading _windowsSeconds;
 
     internal BatteryReading? Update(BatteryReading? reading, long now)
     {
-        if (reading is not { Mode: BatteryMode.OnBattery })
+        if (reading is { Mode: BatteryMode.Charging or BatteryMode.PluggedIn })
         {
-            _lastDischargeTime = null;
-            _averageWatts = null;
-            _averageWindowsSeconds = null;
-            return reading;
+            _watts = default;
+            _windowsSeconds = default;
         }
+        if (reading is not { Mode: BatteryMode.OnBattery }) return reading;
 
-        long elapsed = _lastDischargeTime is long last ? now - last : ResetGapMs;
-        _lastDischargeTime = now;
-        double weight = elapsed < 0 || elapsed >= ResetGapMs ? 1 : 1 - Math.Exp(-elapsed / TimeConstantMs);
-        _averageWatts = UpdateAverage(_averageWatts, reading.Watts, weight);
-        _averageWindowsSeconds = UpdateAverage(_averageWindowsSeconds, reading.Remaining?.TotalSeconds, weight);
-
-        double? seconds = _averageWindowsSeconds;
-        if (reading.EnergyWh is > 0 && _averageWatts is > 0)
+        double? watts = _watts.Update(reading.Watts, now);
+        double? windowsSeconds = _windowsSeconds.Update(reading.Remaining?.TotalSeconds, now);
+        double? seconds = reading.Remaining is { TotalSeconds: > 0 } ? windowsSeconds : null;
+        if (reading.EnergyWh is > 0 && watts is > 0)
         {
-            double estimate = reading.EnergyWh.Value / _averageWatts.Value * 3_600;
+            double estimate = reading.EnergyWh.Value / watts.Value * 3_600;
             if (double.IsFinite(estimate) && estimate < TimeSpan.MaxValue.TotalSeconds) seconds = estimate;
         }
 
@@ -35,8 +29,21 @@ internal sealed class BatteryRuntimeEstimator
         return reading with { Remaining = remaining };
     }
 
-    private static double? UpdateAverage(double? previous, double? next, double weight) =>
-        next is > 0 && double.IsFinite(next.Value)
-            ? previous is double value ? value + (next.Value - value) * weight : next
-            : null;
+    private struct SmoothedReading
+    {
+        private long _lastSampleAt;
+        private double? _average;
+
+        internal double? Update(double? value, long now)
+        {
+            long elapsed = now - _lastSampleAt;
+            if (elapsed is < 0 or >= ResetGapMs) _average = null;
+            if (value is not > 0 || !double.IsFinite(value.Value)) return _average;
+
+            double weight = 1 - Math.Exp(-elapsed / TimeConstantMs);
+            _average = _average is double previous ? previous + (value.Value - previous) * weight : value;
+            _lastSampleAt = now;
+            return _average;
+        }
+    }
 }

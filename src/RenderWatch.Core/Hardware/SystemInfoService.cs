@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Management;
 using Microsoft.Win32;
@@ -405,14 +406,10 @@ public static class SystemInfoService
                 if (obj["ReleaseDate"] != null)
                 {
                     var rawDate = obj["ReleaseDate"]!.ToString()!;
-                    if (DateTime.TryParse(rawDate, out var dt))
-                    {
-                        biosDate = dt.ToString("dd.MM.yyyy");
-                    }
-                    else if (rawDate.Length >= 8)
-                    {
-                        biosDate = rawDate.Substring(0, 8);
-                    }
+                    if ((rawDate.Length >= 8 && DateTime.TryParseExact(rawDate.AsSpan(0, 8), "yyyyMMdd",
+                            CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) ||
+                        DateTime.TryParse(rawDate, out date))
+                        biosDate = date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
                 }
 
                 info.BiosVersion = biosVer;

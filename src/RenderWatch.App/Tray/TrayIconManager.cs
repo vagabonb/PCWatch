@@ -26,6 +26,8 @@ public class TrayIconManager : IDisposable
     private const uint NIF_MESSAGE = 0x00000001;
     private const uint NIF_ICON = 0x00000002;
     private const uint NIF_INFO = 0x00000010;
+    private const uint MSGFLT_ALLOW = 1;
+    private static readonly uint TaskbarCreated = RegisterWindowMessage("TaskbarCreated");
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct NOTIFYICONDATA
@@ -58,6 +60,12 @@ public class TrayIconManager : IDisposable
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint RegisterWindowMessage(string name);
+
+    [DllImport("user32.dll")]
+    private static extern bool ChangeWindowMessageFilterEx(IntPtr hwnd, uint message, uint action, IntPtr changeFilter);
 
     private readonly MainViewModel _mainViewModel;
     private readonly Action _showWindowAction;
@@ -137,8 +145,14 @@ public class TrayIconManager : IDisposable
             szTip = string.Empty
         };
 
-        _isAdded = Shell_NotifyIcon(NIM_ADD, ref _notifyData);
+        if (TaskbarCreated != 0)
+            ChangeWindowMessageFilterEx(hwnd, TaskbarCreated, MSGFLT_ALLOW, IntPtr.Zero);
+
+        RegisterTrayIcon();
     }
+
+    private void RegisterTrayIcon() => _isAdded = Shell_NotifyIcon(NIM_ADD, ref _notifyData)
+        || Shell_NotifyIcon(NIM_MODIFY, ref _notifyData);
 
     private void BuildContextMenu()
     {
@@ -230,6 +244,12 @@ public class TrayIconManager : IDisposable
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (TaskbarCreated != 0 && msg == TaskbarCreated)
+        {
+            RegisterTrayIcon();
+            return IntPtr.Zero;
+        }
+
         if (msg == WM_TRAYICON)
         {
             int action = lParam.ToInt32();
@@ -266,11 +286,12 @@ public class TrayIconManager : IDisposable
     {
         if (!_isAdded) return;
 
-        _notifyData.uFlags |= NIF_INFO;
-        _notifyData.szInfoTitle = title;
-        _notifyData.szInfo = message;
-        _notifyData.dwInfoFlags = 1; // NIIF_INFO
-        Shell_NotifyIcon(NIM_MODIFY, ref _notifyData);
+        var notification = _notifyData;
+        notification.uFlags = NIF_INFO;
+        notification.szInfoTitle = title;
+        notification.szInfo = message;
+        notification.dwInfoFlags = 1; // NIIF_INFO
+        Shell_NotifyIcon(NIM_MODIFY, ref notification);
     }
 
     public void Dispose()

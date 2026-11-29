@@ -141,8 +141,8 @@ public class CompositeHardwareMonitor : IHardwareMonitor
                 if (nvmlMetrics.GpuClockMhz.HasValue)
                     result.GpuClockMhz = nvmlMetrics.GpuClockMhz;
 
-                if (nvmlMetrics.GpuPowerWatts.HasValue)
-                    result.GpuPowerWatts = nvmlMetrics.GpuPowerWatts;
+                result.GpuPowerWatts = GpuPowerReading.Normalize(nvmlMetrics.GpuPowerWatts,
+                    nvmlMetrics.GpuUsagePercent, isMobileNvidia: _isMobileSystem);
 
                 if (nvmlMetrics.VramUsedGb.HasValue)
                 {
@@ -181,8 +181,8 @@ public class CompositeHardwareMonitor : IHardwareMonitor
                 if (!result.GpuClockMhz.HasValue && smiMetrics.GpuClockMhz.HasValue)
                     result.GpuClockMhz = smiMetrics.GpuClockMhz;
 
-                if (!result.GpuPowerWatts.HasValue && smiMetrics.GpuPowerWatts.HasValue)
-                    result.GpuPowerWatts = smiMetrics.GpuPowerWatts;
+                result.GpuPowerWatts ??= GpuPowerReading.Normalize(smiMetrics.GpuPowerWatts,
+                    smiMetrics.GpuUsagePercent, isMobileNvidia: _isMobileSystem);
 
                 if (!result.VramUsedGb.HasValue && smiMetrics.VramUsedGb.HasValue)
                 {
@@ -248,7 +248,10 @@ public class CompositeHardwareMonitor : IHardwareMonitor
 
                 if (!result.GpuPowerWatts.HasValue && lhmMetrics.GpuPowerWatts.HasValue)
                 {
-                    result.GpuPowerWatts = lhmMetrics.GpuPowerWatts;
+                    bool isMobileNvidia = _isMobileSystem &&
+                        lhmMetrics.GpuName?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) == true;
+                    result.GpuPowerWatts = GpuPowerReading.Normalize(lhmMetrics.GpuPowerWatts,
+                        lhmMetrics.GpuUsagePercent, isMobileNvidia);
                     result.GpuPowerIsIntegrated = lhmMetrics.GpuPowerIsIntegrated;
                 }
 
@@ -445,26 +448,6 @@ public class CompositeHardwareMonitor : IHardwareMonitor
         {
             result.GpuUsagePercent = 0.0;
             sources.Add("GPU-Idle");
-        }
-
-        // 8. GPU Power Sanity Check:
-        // Filter out known NVIDIA Mobile Runtime D3 sleep glitch of ~590.0W
-        if (result.GpuPowerWatts.HasValue)
-        {
-            if (result.GpuPowerWatts.Value >= 450.0 && result.GpuPowerWatts.Value <= 620.0)
-            {
-                result.GpuPowerWatts = 0.0; // In D3 sleep (known ~590W glitch)
-            }
-            else if (_isMobileSystem && result.GpuPowerWatts.Value > 180.0)
-            {
-                result.GpuPowerWatts = 0.0; // In D3 sleep
-            }
-            else if (result.GpuPowerWatts.Value > 300.0 &&
-                     result.GpuUsagePercent.GetValueOrDefault(0) < 15 &&
-                     result.GpuTemperatureC.GetValueOrDefault(0) < 55)
-            {
-                result.GpuPowerWatts = 0.0; // In D3 sleep
-            }
         }
 
         // Final sanity check for GPU clock:

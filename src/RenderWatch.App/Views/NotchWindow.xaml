@@ -132,14 +132,13 @@
         </DataTemplate>
     </Window.Resources>
 
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-
-        <Button x:Name="HeaderButton" Click="OnTogglePanel" HorizontalAlignment="Center" Padding="0" Cursor="Hand"
-                ToolTip="{Binding NotchHint}" AutomationProperties.Name="{Binding NotchHint}">
+    <DockPanel>
+        <Button x:Name="HeaderButton" DockPanel.Dock="Top" Click="OnTogglePanel"
+                HorizontalAlignment="Center" Padding="0" Cursor="Hand"
+                PreviewMouseLeftButtonDown="OnHeaderPress" PreviewMouseLeftButtonUp="OnHeaderRelease"
+                PreviewMouseMove="OnHeaderMove" LostMouseCapture="OnHeaderCaptureLost"
+                ToolTip="{Binding NotchHint}" AutomationProperties.Name="{Binding NotchHint}"
+                AutomationProperties.HelpText="Перетащите к верхнему или боковому краю экрана">
             <Button.ContextMenu>
                 <ContextMenu Foreground="{StaticResource WhiteInk}" BorderBrush="{StaticResource Hairline}" Opened="OnHeaderMenuOpened">
                     <ContextMenu.Style>
@@ -175,7 +174,7 @@
             <views:NotchHeader x:Name="NotchShapeHeader"/>
         </Button>
 
-        <Border x:Name="Details" Grid.Row="1" Visibility="Collapsed" CornerRadius="14" Margin="0,7,0,0">
+        <Border x:Name="Details" Visibility="Collapsed" CornerRadius="14" Margin="0,7,0,0">
             <Border.Style>
                 <Style TargetType="Border">
                     <Setter Property="Background" Value="#191919"/>
@@ -388,5 +387,5 @@
                 </ScrollViewer>
             </Grid>
         </Border>
-    </Grid>
+    </DockPanel>
 </Window>

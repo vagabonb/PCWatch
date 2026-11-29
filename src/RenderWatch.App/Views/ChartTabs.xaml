@@ -68,14 +68,25 @@
             <Style.Triggers>
                 <DataTrigger Binding="{Binding DataContext.IsGraphiteStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                     <Setter Property="IsFlat" Value="True"/>
+                    <Setter Property="Margin" Value="5,0,14,12"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                     <Setter Property="CardBackground" Value="{DynamicResource ColorCardFill}"/>
+                    <Setter Property="Margin" Value="6,0,6,16"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding DataContext.UsesBlackLayout, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                     <Setter Property="ShowMetricDetails" Value="True"/>
                     <Setter Property="HeaderIcon" Value="{Binding Tag, RelativeSource={RelativeSource Self}}"/>
                     <Setter Property="MinHeight" Value="202"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="GraphGrid" TargetType="UniformGrid">
+            <Setter Property="Columns" Value="2"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Margin" Value="-6,0"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -97,6 +108,11 @@
         <Style x:Key="DetailChart" TargetType="ctrl:MetricGraphControl" BasedOn="{StaticResource GraphTile}">
             <Setter Property="ShowMetricDetails" Value="True"/>
             <Setter Property="Height" Value="294"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Margin" Value="0,0,0,16"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
 
         <Style x:Key="DetailRateChart" TargetType="ctrl:MetricGraphControl" BasedOn="{StaticResource DetailChart}">
@@ -107,6 +123,12 @@
         <Style x:Key="DetailScroll" TargetType="ScrollViewer">
             <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
             <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Margin" Value="0,0,-8,0"/>
+                    <Setter Property="VerticalScrollBarVisibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="MemoryCompositionBar" TargetType="ProgressBar">
             <Setter Property="Height" Value="38"/>
@@ -140,6 +162,11 @@
         </Style>
         <Style x:Key="InfoRow" TargetType="UniformGrid">
             <Setter Property="Margin" Value="5,0,5,14"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Margin" Value="-6,0,-6,16"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="MetricInfo" TargetType="HeaderedContentControl">
             <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}"/>
@@ -147,7 +174,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="HeaderedContentControl">
-                        <Border Background="#0BFFFFFF" CornerRadius="4" Padding="10,7" Margin="0,0,4,0">
+                        <Border x:Name="InfoSurface" Background="#0BFFFFFF" CornerRadius="4" Padding="10,7" Margin="0,0,4,0">
                             <StackPanel>
                                 <TextBlock Text="{TemplateBinding Header}" Foreground="{DynamicResource BrushTextSecondary}"
                                            FontSize="11" Margin="0,0,0,3"/>
@@ -155,6 +182,14 @@
                                            FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                <Setter TargetName="InfoSurface" Property="Background" Value="{DynamicResource ColorCardFill}"/>
+                                <Setter TargetName="InfoSurface" Property="CornerRadius" Value="8"/>
+                                <Setter TargetName="InfoSurface" Property="Padding" Value="14,10"/>
+                                <Setter TargetName="InfoSurface" Property="Margin" Value="6,0"/>
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -209,8 +244,18 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
-                    <Border Grid.Row="1" Margin="5,6,5,0" Padding="0,5,0,0"
+                    <Border Grid.Row="1" Padding="0,5,0,0"
                             BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,0">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Margin" Value="5,6,5,0"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                        <Setter Property="Margin" Value="0,6,0,0"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
                         <TabPanel IsItemsHost="True"/>
                     </Border>
                 </Grid>
@@ -218,7 +263,7 @@
         </TabControl.Template>
         <TabItem Header="Все">
             <ScrollViewer Style="{StaticResource DetailScroll}">
-                <UniformGrid Columns="2">
+                <UniformGrid Style="{StaticResource GraphGrid}">
                     <ctrl:MetricGraphControl Style="{StaticResource GraphTile}" Title="CPU"
                             Tag="{StaticResource CpuIcon}"
                             PointsSource="{Binding CpuHistory}"
@@ -301,7 +346,17 @@
                         <HeaderedContentControl Style="{StaticResource MetricInfo}" Header="Мощность"
                                 Content="{Binding DataContext.Dashboard.GpuPowerDisplay, RelativeSource={RelativeSource AncestorType=Window}}"/>
                     </UniformGrid>
-                    <StackPanel Margin="5,0,9,8">
+                    <StackPanel>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Margin" Value="5,0,9,8"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                        <Setter Property="Margin" Value="0,0,0,8"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
                         <TextBlock Text="Видеопамять" Foreground="{DynamicResource BrushTextPrimary}"
                                    FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6"/>
                         <ProgressBar Style="{StaticResource MemoryCompositionBar}"
@@ -389,7 +444,7 @@
                                 <StackPanel>
                                     <TextBlock Text="{Binding Name}" Foreground="{DynamicResource BrushTextPrimary}"
                                                FontSize="16" FontWeight="SemiBold" Margin="5,4,0,9"/>
-                                    <UniformGrid Columns="2">
+                                    <UniformGrid Style="{StaticResource GraphGrid}">
                                         <ctrl:MetricGraphControl Style="{StaticResource RateTile}" Title="Чтение"
                                                 Tag="{StaticResource DiskIcon}"
                                                 PointsSource="{Binding ReadHistory.Points}"

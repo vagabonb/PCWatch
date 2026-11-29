@@ -1,22 +1,14 @@
-using System;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace RenderWatch.App.Utils;
 
-public static class MemoryOptimizer
+internal static class MemoryOptimizer
 {
-    [DllImport("psapi.dll")]
-    private static extern int EmptyWorkingSet(IntPtr hwProc);
+    [DllImport("kernel32.dll")]
+    private static extern nint GetCurrentProcess();
 
-    public static void Trim()
-    {
-        try
-        {
-            GC.Collect(2, GCCollectionMode.Aggressive, true, true);
-            GC.WaitForPendingFinalizers();
-            EmptyWorkingSet(Process.GetCurrentProcess().Handle);
-        }
-        catch { }
-    }
+    [DllImport("psapi.dll")]
+    private static extern int EmptyWorkingSet(nint process);
+
+    internal static void TrimWorkingSet() => EmptyWorkingSet(GetCurrentProcess());
 }

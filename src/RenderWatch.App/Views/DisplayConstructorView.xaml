@@ -22,7 +22,6 @@
         <SolidColorBrush x:Key="EditorRim" Color="#12FFFFFF"/>
         <SolidColorBrush x:Key="EditorHover" Color="#12FFFFFF"/>
         <SolidColorBrush x:Key="EditorSelection" Color="#22FFFFFF"/>
-        <SolidColorBrush x:Key="EditorColorSelection" Color="#294A6B"/>
         <SolidColorBrush x:Key="EditorText" Color="#F2F2F2"/>
         <SolidColorBrush x:Key="EditorMute" Color="#B8B8B8"/>
 
@@ -48,6 +47,7 @@
                 <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                     <Setter Property="Background" Value="{DynamicResource ColorCardFill}"/>
                     <Setter Property="BorderThickness" Value="0"/>
+                    <Setter Property="CornerRadius" Value="8"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding DataContext.IsGraphiteStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                     <Setter Property="Background" Value="Transparent"/>
@@ -58,9 +58,22 @@
         <Style x:Key="EditorPreview" TargetType="Border">
             <Setter Property="Padding" Value="14,12"/>
         </Style>
+        <Style x:Key="TaskbarPreviewSample" TargetType="Border">
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsTaskbarStripLightMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Background" Value="#E8EAED"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="EditorTabsSurface" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource EditorSurface}"/>
             <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ColorCardFill}"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding DataContext.IsGraphiteStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                     <Setter Property="Background" Value="Transparent"/>
                 </DataTrigger>
@@ -87,6 +100,12 @@
             <Setter Property="Padding" Value="0,0,7,10"/>
             <Setter Property="CanContentScroll" Value="False"/>
             <Setter Property="PanningMode" Value="VerticalOnly"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="VerticalScrollBarVisibility" Value="Visible"/>
+                    <Setter Property="Padding" Value="0,0,0,10"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
 
         <Style x:Key="EditorButton" TargetType="Button">
@@ -241,26 +260,29 @@
         </Style>
         <Style x:Key="EditorTab" TargetType="TabItem">
             <Setter Property="Foreground" Value="{StaticResource EditorMute}"/>
-            <Setter Property="Margin" Value="0,0,3,0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="Surface" Background="Transparent" CornerRadius="7" Padding="11,7">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Width="14" Height="14"
-                                      Stroke="{TemplateBinding Foreground}" StrokeThickness="1.25" Stretch="Uniform"
-                                      VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
+                        <Grid>
+                            <Border x:Name="Surface" Background="Transparent" CornerRadius="6" Padding="11,7">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Width="14" Height="14"
+                                          Stroke="{TemplateBinding Foreground}" StrokeThickness="1.25" Stretch="Uniform"
+                                          VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="TabFocus" BorderThickness="1" CornerRadius="6"
+                                    Visibility="Collapsed" IsHitTestVisible="False"
+                                    BorderBrush="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=views:DisplayConstructorView}}"/>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Surface" Property="Background" Value="{StaticResource EditorHover}"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Surface" Property="BorderBrush" Value="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=views:DisplayConstructorView}}"/>
-                                <Setter TargetName="Surface" Property="BorderThickness" Value="1"/>
+                                <Setter TargetName="TabFocus" Property="Visibility" Value="Visible"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter Property="Foreground" Value="{StaticResource EditorText}"/>
@@ -271,7 +293,7 @@
                                     <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/>
                                     <Condition Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"/>
                                 </MultiDataTrigger.Conditions>
-                                <Setter TargetName="Surface" Property="Background" Value="{StaticResource EditorColorSelection}"/>
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ColorSelectionFill}"/>
                             </MultiDataTrigger>
                             <MultiDataTrigger>
                                 <MultiDataTrigger.Conditions>
@@ -298,11 +320,11 @@
                     <ControlTemplate TargetType="CheckBox">
                         <Border x:Name="Row" Padding="9,6" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6">
                             <DockPanel MinHeight="17">
-                                <Grid DockPanel.Dock="Right" Width="30" Height="17" VerticalAlignment="Center">
-                                    <Border x:Name="Track" CornerRadius="9" Background="#3C3C3C" BorderBrush="#606060" BorderThickness="0.8"/>
-                                    <Ellipse x:Name="Thumb" Width="11" Height="11" Fill="#D8D8D8" HorizontalAlignment="Left" Margin="3,0" VerticalAlignment="Center"/>
+                                <Grid DockPanel.Dock="Left" Width="30" Height="17" VerticalAlignment="Center">
+                                    <Border x:Name="Track" CornerRadius="8.5" Background="#484848"/>
+                                    <Ellipse x:Name="Thumb" Width="11" Height="11" Fill="#C4C4C4" HorizontalAlignment="Left" Margin="3,0" VerticalAlignment="Center"/>
                                 </Grid>
-                                <ContentPresenter Margin="0,0,9,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                                <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
                             </DockPanel>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -313,9 +335,8 @@
                                 <Setter TargetName="Row" Property="BorderBrush" Value="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=views:DisplayConstructorView}}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Track" Property="Background" Value="#888888"/>
-                                <Setter TargetName="Track" Property="BorderBrush" Value="Transparent"/>
-                                <Setter TargetName="Thumb" Property="Fill" Value="White"/>
+                                <Setter TargetName="Track" Property="Background" Value="#777777"/>
+                                <Setter TargetName="Thumb" Property="Fill" Value="#E0E0E0"/>
                                 <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
                             </Trigger>
                             <MultiDataTrigger>
@@ -332,6 +353,64 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+
+        <Style x:Key="EditorSliderStep" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="Slider">
+            <Setter Property="Foreground" Value="#C4C4C4"/>
+            <Setter Property="MinHeight" Value="22"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Background="Transparent">
+                            <Border Height="3" Margin="6,0" VerticalAlignment="Center"
+                                    CornerRadius="1.5" Background="#595959"/>
+                            <Track x:Name="PART_Track" IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Style="{StaticResource EditorSliderStep}" Command="Slider.DecreaseLarge"/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="12" Height="12" Cursor="Hand">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Ellipse Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Slider}}"/>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Style="{StaticResource EditorSliderStep}" Command="Slider.IncreaseLarge"/>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                            <Border x:Name="SliderFocus" CornerRadius="4" IsHitTestVisible="False" Visibility="Collapsed"
+                                    BorderThickness="1" BorderBrush="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=views:DisplayConstructorView}}"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="SliderFocus" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsColorStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Foreground" Value="#80AEEF"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
 
         <Style x:Key="EditorList" TargetType="ListBox">
@@ -423,7 +502,17 @@
 
     </UserControl.Resources>
 
-    <Grid Margin="28,20,24,16" MaxWidth="1020" UseLayoutRounding="True">
+    <Grid UseLayoutRounding="True">
+        <Grid.Style>
+            <Style TargetType="Grid">
+                <Setter Property="Margin" Value="24,17,24,16"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding DataContext.IsGraphiteStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                        <Setter Property="Margin" Value="37,17,37,16"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Grid.Style>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -438,8 +527,8 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
                         <Border HorizontalAlignment="Left" Style="{StaticResource EditorTabsSurface}"
-                                CornerRadius="10" Padding="3" Margin="0,0,0,13">
-                            <TabPanel IsItemsHost="True"/>
+                                CornerRadius="10" Padding="4" Margin="0,0,0,13">
+                            <WrapPanel IsItemsHost="True" KeyboardNavigation.TabNavigation="Once"/>
                         </Border>
                         <ContentPresenter Grid.Row="1" x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
                     </Grid>
@@ -488,7 +577,7 @@
                                     </StackPanel>
                                     <TextBlock Text="Предпросмотр" Style="{StaticResource EditorHeading}"/>
                                 </DockPanel>
-                                <Border Padding="8,3">
+                                <Border x:Name="TaskbarPreviewFrame" Style="{StaticResource TaskbarPreviewSample}">
                                     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                                         <views:TaskbarStripContent DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                   Height="30"/>

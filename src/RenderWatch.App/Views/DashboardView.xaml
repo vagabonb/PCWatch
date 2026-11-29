@@ -21,6 +21,14 @@
             <Setter Property="FontSize" Value="18"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Style.Triggers>
+                <Trigger Property="Text" Value="Недоступно">
+                    <Setter Property="FontSize" Value="13"/>
+                    <Setter Property="FontWeight" Value="Normal"/>
+                    <Setter Property="Foreground" Value="{StaticResource SoftInk}"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
     </UserControl.Resources>
 
@@ -56,7 +64,7 @@
                         <Border Height="1" VerticalAlignment="Bottom" Background="{StaticResource Hairline}"/>
                         <ctrl:MetricSparkline Capacity="40" Points="{Binding DataContext.SessionMetrics.CpuLoad, RelativeSource={RelativeSource AncestorType=Window}}"/>
                     </Grid>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6" ToolTip="Температура">
+                    <StackPanel Orientation="Horizontal" MinHeight="24" Margin="0,0,0,6" ToolTip="Температура">
                         <Path Data="{StaticResource IconTemperature}"
                               Stroke="{StaticResource WhiteInk}" StrokeThickness="1.2" Width="10" Height="17"
                               Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
@@ -75,7 +83,7 @@
                         <Border Height="1" VerticalAlignment="Bottom" Background="{StaticResource Hairline}"/>
                         <ctrl:MetricSparkline Capacity="40" Points="{Binding DataContext.SessionMetrics.GpuLoad, RelativeSource={RelativeSource AncestorType=Window}}"/>
                     </Grid>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6" ToolTip="Температура">
+                    <StackPanel Orientation="Horizontal" MinHeight="24" Margin="0,0,0,6" ToolTip="Температура">
                         <Path Data="{StaticResource IconTemperature}"
                               Stroke="{StaticResource WhiteInk}" StrokeThickness="1.2" Width="10" Height="17"
                               Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
@@ -214,7 +222,7 @@
 
             <Border Height="1" Background="{StaticResource Hairline}" Margin="0,23,0,10"/>
             <DockPanel Margin="0,3">
-                <TextBlock Text="Частота опроса" Style="{StaticResource OverviewDetail}" VerticalAlignment="Center"/>
+                <TextBlock Text="Интервал опроса" Style="{StaticResource OverviewDetail}" VerticalAlignment="Center"/>
                 <WrapPanel HorizontalAlignment="Right">
                     <Button Content="0,1 с" Command="{Binding DataContext.SetIntervalCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="0.1">
                         <Button.Style>

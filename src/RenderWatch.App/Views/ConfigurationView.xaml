@@ -156,7 +156,7 @@
                 <!-- CARD 2: ОПЕРАТИВНАЯ ПАМЯТЬ (RAM) -->
                 <Border Grid.Column="2" Style="{StaticResource SpecCard}">
                     <StackPanel>
-                        <!-- Card Header with Channel Badge -->
+                        <!-- Memory header -->
                         <Grid Margin="0,0,0,16">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -169,15 +169,8 @@
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="ОПЕРАТИВНАЯ ПАМЯТЬ" Foreground="{DynamicResource BrushTextMuted}" FontSize="10" FontWeight="Bold"/>
-                                <TextBlock Text="{Binding Config.RamTotalCapacity, StringFormat='{}{0} Общий объем'}" Foreground="{DynamicResource WhiteInk}" FontSize="14" FontWeight="Bold" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                <TextBlock Text="{Binding Config.RamTotalCapacity}" Foreground="{DynamicResource WhiteInk}" FontSize="14" FontWeight="Bold" TextWrapping="Wrap" Margin="0,2,0,0"/>
                             </StackPanel>
-                            <!-- Prominent Channel Mode Badge -->
-                            <Border Grid.Column="2" Style="{StaticResource ChannelBadge}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="⚡" FontSize="11" Foreground="{DynamicResource WhiteInk}" Margin="0,0,4,0"/>
-                                    <TextBlock Text="{Binding Config.RamChannelBadge}" Foreground="{DynamicResource WhiteInk}" FontSize="11" FontWeight="Bold"/>
-                                </StackPanel>
-                            </Border>
                         </Grid>
 
                         <!-- Details Grid -->
@@ -195,7 +188,7 @@
                             <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource DetailItemBox}">
                                 <StackPanel>
                                     <TextBlock Text="РЕЖИМ КАНАЛОВ" Foreground="{DynamicResource BrushTextMuted}" FontSize="10" FontWeight="SemiBold"/>
-                                    <TextBlock Text="{Binding Config.RamChannelMode}" Foreground="{DynamicResource WhiteInk}" FontSize="13" FontWeight="Bold" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    <TextBlock Text="{Binding Config.RamChannelBadge}" Foreground="{DynamicResource WhiteInk}" FontSize="13" FontWeight="Bold" TextWrapping="Wrap" Margin="0,3,0,0"/>
                                 </StackPanel>
                             </Border>
 

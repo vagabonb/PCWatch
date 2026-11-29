@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using RenderWatch.App.Services;
@@ -35,7 +36,6 @@ public class MainViewModel : ViewModelBase, IDisposable
     private string _toastMessage = string.Empty;
     private bool _isToastVisible;
     private bool _isCompactMode;
-    private int _trimCycleCounter;
 
     private double _currentPollingIntervalSec = 0.5;
 
@@ -156,18 +156,27 @@ public class MainViewModel : ViewModelBase, IDisposable
         get => _currentPollingIntervalSec;
         set
         {
-            if (SetField(ref _currentPollingIntervalSec, value))
+            if (ApplyPollingInterval(value))
             {
-                OnPropertyChanged(nameof(IsIntervalTenthSec));
-                OnPropertyChanged(nameof(IsIntervalHalfSec));
-                OnPropertyChanged(nameof(IsInterval1Sec));
-                OnPropertyChanged(nameof(IsInterval3Sec));
-                OnPropertyChanged(nameof(IsInterval5Sec));
-                _settings.PollingIntervalIdleSec = value;
-                _settings.PollingIntervalRenderingSec = value;
-                _ = _settingsManager.SaveSettingsAsync(_settings);
+                _settings.PollingIntervalIdleSec = _currentPollingIntervalSec;
+                _settings.PollingIntervalRenderingSec = _currentPollingIntervalSec;
+                _ = SaveSettingsAsync();
+                if (_monitoringTask != null && _monitoringWake.CurrentCount == 0) _monitoringWake.Release();
             }
         }
+    }
+
+    private bool ApplyPollingInterval(double seconds)
+    {
+        var interval = double.IsFinite(seconds) && seconds is >= 0.1 and <= 30 ? seconds : 0.5;
+        if (!SetField(ref _currentPollingIntervalSec, interval, nameof(CurrentPollingIntervalSec))) return false;
+
+        OnPropertyChanged(nameof(IsIntervalTenthSec));
+        OnPropertyChanged(nameof(IsIntervalHalfSec));
+        OnPropertyChanged(nameof(IsInterval1Sec));
+        OnPropertyChanged(nameof(IsInterval3Sec));
+        OnPropertyChanged(nameof(IsInterval5Sec));
+        return true;
     }
 
     public bool IsIntervalTenthSec => Math.Abs(CurrentPollingIntervalSec - 0.1) < 0.05;
@@ -226,7 +235,7 @@ public class MainViewModel : ViewModelBase, IDisposable
                     Dashboard.IsTaskbarStripLightMode = value;
                 }
                 _settings.IsTaskbarStripLightMode = value;
-                _ = _settingsManager.SaveSettingsAsync(_settings);
+                _ = SaveSettingsAsync();
             }
         }
     }
@@ -251,8 +260,8 @@ public class MainViewModel : ViewModelBase, IDisposable
                     Settings.StartWithWindows = value;
                 }
                 _settings.StartWithWindows = value;
-                _ = UpdateAutostartAsync(value);
-                _ = _settingsManager.SaveSettingsAsync(_settings);
+                if (AreSettingsLoaded) _ = UpdateAutostartAsync(value);
+                _ = SaveSettingsAsync();
             }
         }
     }
@@ -294,7 +303,7 @@ public class MainViewModel : ViewModelBase, IDisposable
             _settings.IsNavigationCollapsed ??= IsSidebarCollapsed;
             _settings.Appearance = value;
             NotifyAppearanceChanged();
-            _ = _settingsManager.SaveSettingsAsync(_settings);
+            _ = SaveSettingsAsync();
         }
     }
 
@@ -326,7 +335,16 @@ public class MainViewModel : ViewModelBase, IDisposable
         };
     }
 
-    internal Task SaveWindowLayoutAsync() => _settingsManager.SaveSettingsAsync(_settings);
+    internal Task SaveSettingsAsync() => AreSettingsLoaded
+        ? _settingsManager.SaveSettingsAsync(_settings)
+        : Task.CompletedTask;
+
+    internal void ShowSettingsSaveFailure()
+    {
+        ToastTitle = "Настройки";
+        ToastMessage = "Не удалось сохранить изменения. Проверьте доступ к файлу настроек и повторите попытку.";
+        IsToastVisible = true;
+    }
 
     private void NotifyAppearanceChanged()
     {
@@ -347,7 +365,7 @@ public class MainViewModel : ViewModelBase, IDisposable
             if (IsSidebarCollapsed == value) return;
             _settings.IsNavigationCollapsed = value;
             NotifySidebarChanged();
-            _ = _settingsManager.SaveSettingsAsync(_settings);
+            _ = SaveSettingsAsync();
         }
     }
 
@@ -514,10 +532,15 @@ public class MainViewModel : ViewModelBase, IDisposable
 
     public async Task InitializeAsync()
     {
-        _settings = await _settingsManager.LoadSettingsAsync();
-        _settings.Appearance = Appearance;
-        AreSettingsLoaded = true;
         var token = _lifetime.Token;
+        var autostartCheck = Task.Run(StartupManager.IsAutostartEnabled);
+        if (!await LoadSettingsWithRetryAsync(token)) return;
+        bool isOsAutostart = await autostartCheck;
+        if (token.IsCancellationRequested) return;
+
+        _settings.Appearance = Appearance;
+        ApplyPollingInterval(_settings.PollingIntervalIdleSec);
+        AreSettingsLoaded = true;
         _ = Task.Run(() => MonitorBatteryAsync(_batteryMonitor.Read, token), token);
         OnPropertyChanged(nameof(AreSettingsLoaded));
         NotifyAppearanceChanged();
@@ -525,25 +548,20 @@ public class MainViewModel : ViewModelBase, IDisposable
         Constructor.Initialize(_settings, _settingsManager);
         IsTaskbarStripLightMode = _settings.IsTaskbarStripLightMode;
 
-        // Preserve autostart registered by an earlier version.
-        bool isOsAutostart = StartupManager.IsAutostartEnabled();
+        // Read the existing task at startup. Only an explicit user action changes its executable.
         _startWithWindows = _settings.StartWithWindows || isOsAutostart;
         if (_startWithWindows != _settings.StartWithWindows)
         {
             _settings.StartWithWindows = _startWithWindows;
-            _ = _settingsManager.SaveSettingsAsync(_settings);
+            _ = SaveSettingsAsync();
         }
-        if (_startWithWindows) _ = UpdateAutostartAsync(true);
-        else StartupManager.RemoveLegacyRunEntry();
+        OnPropertyChanged(nameof(StartWithWindows));
+        OnPropertyChanged(nameof(IsAutostartDisabled));
         Dashboard.StartWithWindows = _startWithWindows;
         Settings.StartWithWindows = _startWithWindows;
 
         Settings.Load(_settings);
         Charts.Initialize(_settings, _settingsManager);
-
-        CurrentPollingIntervalSec = 0.5;
-        _settings.PollingIntervalIdleSec = 0.5;
-        _settings.PollingIntervalRenderingSec = 0.5;
 
         AvailableProfiles.Clear();
         foreach (var p in _settings.Profiles) AvailableProfiles.Add(p);
@@ -556,7 +574,11 @@ public class MainViewModel : ViewModelBase, IDisposable
         }
 
         Launcher.LoadProfiles(_settings.LaunchProfiles);
-        await History.LoadHistoryAsync();
+        try { await History.LoadHistoryAsync(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+        }
 
         await _hardwareMonitor.InitializeAsync();
 
@@ -582,6 +604,36 @@ public class MainViewModel : ViewModelBase, IDisposable
         StartMonitoringLoop();
 
         _ = CheckForUpdateAsync(token);
+    }
+
+    private async Task<bool> LoadSettingsWithRetryAsync(CancellationToken token)
+    {
+        bool retrying = false;
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                try
+                {
+                    _settings = await _settingsManager.LoadSettingsAsync();
+                    if (retrying) IsToastVisible = false;
+                    return true;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    if (!retrying)
+                    {
+                        ToastTitle = "Настройки";
+                        ToastMessage = "Файл настроек временно недоступен. Повторяем чтение.";
+                        IsToastVisible = true;
+                        retrying = true;
+                    }
+                    await Task.Delay(TimeSpan.FromSeconds(2), token);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        return false;
     }
 
     private async Task CheckForUpdateAsync(CancellationToken cancellationToken)
@@ -656,6 +708,7 @@ public class MainViewModel : ViewModelBase, IDisposable
 
     private async Task MonitoringLoopAsync(CancellationToken token)
     {
+        long nextWorkingSetTrim = Environment.TickCount64 + 3_000;
         while (!token.IsCancellationRequested)
         {
             try
@@ -733,11 +786,11 @@ public class MainViewModel : ViewModelBase, IDisposable
                     ? _settings.PollingIntervalBackgroundSec
                     : _currentPollingIntervalSec;
 
-                int trimThreshold = intervalSec <= 0.2 ? 200 : (intervalSec <= 0.5 ? 60 : 30);
-                if (++_trimCycleCounter >= trimThreshold)
+                long now = Environment.TickCount64;
+                if (now >= nextWorkingSetTrim)
                 {
-                    _trimCycleCounter = 0;
-                    RenderWatch.App.Utils.MemoryOptimizer.Trim();
+                    Utils.MemoryOptimizer.TrimWorkingSet();
+                    nextWorkingSetTrim = now + 30_000;
                 }
 
                 int delayMs = (int)(intervalSec * 1000);

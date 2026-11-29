@@ -1,13 +1,13 @@
 using System.Text;
-using System.Text.Json;
 using RenderWatch.Core.Models;
+using RenderWatch.Core.Storage;
 
 namespace RenderWatch.Core.History;
 
 public class JsonHistoryRepository : IHistoryRepository
 {
     private readonly string _filePath;
-    private readonly List<RenderSession> _sessions = new();
+    private List<RenderSession> _sessions = new();
     private readonly SemaphoreSlim _lock = new(1, 1);
     private bool _isLoaded;
 
@@ -29,40 +29,14 @@ public class JsonHistoryRepository : IHistoryRepository
     {
         if (_isLoaded) return;
 
-        if (File.Exists(_filePath))
-        {
-            try
-            {
-                string json = await File.ReadAllTextAsync(_filePath, Encoding.UTF8);
-                var items = JsonSerializer.Deserialize<List<RenderSession>>(json);
-                if (items != null)
-                {
-                    _sessions.Clear();
-                    _sessions.AddRange(items);
-                }
-            }
-            catch
-            {
-                // Backup corrupt file
-                try
-                {
-                    File.Copy(_filePath, _filePath + ".corrupt.bak", overwrite: true);
-                }
-                catch { }
-            }
-        }
-
+        _sessions = await JsonDataFile.ReadAsync<List<RenderSession>>(_filePath) ?? [];
         _isLoaded = true;
     }
 
-    private async Task SaveInternalAsync()
+    private async Task SaveInternalAsync(List<RenderSession> sessions)
     {
-        string dir = Path.GetDirectoryName(_filePath)!;
-        if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
-
-        var options = new JsonSerializerOptions { WriteIndented = true };
-        string json = JsonSerializer.Serialize(_sessions, options);
-        await File.WriteAllTextAsync(_filePath, json, Encoding.UTF8);
+        await JsonDataFile.WriteAsync(_filePath, sessions);
+        _sessions = sessions;
     }
 
     public async Task<IReadOnlyList<RenderSession>> GetAllSessionsAsync()
@@ -85,8 +59,7 @@ public class JsonHistoryRepository : IHistoryRepository
         try
         {
             await EnsureLoadedAsync();
-            _sessions.Add(session);
-            await SaveInternalAsync();
+            await SaveInternalAsync([.. _sessions, session]);
         }
         finally
         {
@@ -103,8 +76,9 @@ public class JsonHistoryRepository : IHistoryRepository
             int index = _sessions.FindIndex(s => s.Id == session.Id);
             if (index >= 0)
             {
-                _sessions[index] = session;
-                await SaveInternalAsync();
+                var sessions = new List<RenderSession>(_sessions);
+                sessions[index] = session;
+                await SaveInternalAsync(sessions);
             }
         }
         finally
@@ -119,11 +93,8 @@ public class JsonHistoryRepository : IHistoryRepository
         try
         {
             await EnsureLoadedAsync();
-            int removed = _sessions.RemoveAll(s => s.Id == id);
-            if (removed > 0)
-            {
-                await SaveInternalAsync();
-            }
+            if (_sessions.Exists(s => s.Id == id))
+                await SaveInternalAsync(_sessions.FindAll(s => s.Id != id));
         }
         finally
         {
@@ -137,8 +108,7 @@ public class JsonHistoryRepository : IHistoryRepository
         try
         {
             await EnsureLoadedAsync();
-            _sessions.Clear();
-            await SaveInternalAsync();
+            await SaveInternalAsync([]);
         }
         finally
         {

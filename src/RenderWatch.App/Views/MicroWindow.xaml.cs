@@ -97,7 +97,7 @@ public partial class MicroWindow : Window
             {
                 Left = Left, Top = Top, Width = ActualWidth, Height = ActualHeight
             };
-            _ = _viewModel.SaveWindowLayoutAsync();
+            _ = _viewModel.SaveSettingsAsync();
         }
         catch (InvalidOperationException) { }
     }
