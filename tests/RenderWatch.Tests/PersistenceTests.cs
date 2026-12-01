@@ -53,6 +53,39 @@ public sealed class PersistenceTests : IDisposable
     }
 
     [Fact]
+    public async Task SettingsIgnoreNullProfilesAndPreserveValidPreferences()
+    {
+        var path = Path.Combine(_directory, "settings.json");
+        const string contents = """
+            {"Appearance":"Graphite","PollingIntervalIdleSec":3,"Profiles":[null,{"Id":"custom","MainProcessNames":null}],
+             "LaunchProfiles":[null,{"Name":"My launch profile"}]}
+            """;
+        await File.WriteAllTextAsync(path, contents);
+
+        var settings = await new JsonSettingsManager(path).LoadSettingsAsync();
+
+        Assert.Equal("Graphite", settings.Appearance);
+        Assert.Equal(3, settings.PollingIntervalIdleSec);
+        Assert.Empty(Assert.Single(settings.Profiles, profile => profile.Id == "custom").MainProcessNames);
+        Assert.Equal("My launch profile", Assert.Single(settings.LaunchProfiles).Name);
+        Assert.Equal(contents, await File.ReadAllTextAsync(path));
+    }
+
+    [Fact]
+    public async Task HistoryIgnoresNullRowsAndKeepsExistingSessionsOnSave()
+    {
+        var path = Path.Combine(_directory, "history.json");
+        const string contents = """[null,{"Id":"original","AppName":"Original"}]""";
+        await File.WriteAllTextAsync(path, contents);
+        var history = new JsonHistoryRepository(path);
+
+        Assert.Equal("Original", Assert.Single(await history.GetAllSessionsAsync()).AppName);
+        Assert.Equal(contents, await File.ReadAllTextAsync(path));
+        await history.AddSessionAsync(new RenderSession { AppName = "New" });
+        Assert.Equal(new[] { "New", "Original" }, (await history.GetAllSessionsAsync()).Select(session => session.AppName).Order());
+    }
+
+    [Fact]
     public async Task HistoryReadFailureDoesNotReplaceExistingRecordsOnTheNextSave()
     {
         if (!OperatingSystem.IsWindows()) return;

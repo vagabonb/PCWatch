@@ -154,7 +154,7 @@ public class DashboardViewModel : ViewModelBase
     private string _cpuPowerDisplay = "Недоступно";
     private double _cpuPercentValue;
 
-    private string _gpuName = "GPU";
+    private string _gpuName = "—";
     private string _gpuUsageDisplay = "0%";
     private string _gpuTempDisplay = "Недоступно";
     private string _gpuClockDisplay = "Недоступно";
@@ -423,7 +423,7 @@ public class DashboardViewModel : ViewModelBase
         CpuPowerDisplay = metrics.CpuPowerDisplay;
         CpuPercentValue = metrics.CpuUsagePercent ?? 0.0;
 
-        if (!string.IsNullOrEmpty(metrics.GpuName)) GpuName = metrics.GpuName;
+        GpuName = string.IsNullOrWhiteSpace(metrics.GpuName) ? "—" : metrics.GpuName;
         GpuUsageDisplay = metrics.GpuUsageDisplay;
         GpuTempDisplay = metrics.GpuTempDisplay;
         GpuClockDisplay = metrics.GpuClockDisplay;
@@ -453,10 +453,8 @@ public class DashboardViewModel : ViewModelBase
         VramPercentValue = metrics.VramUsagePercent ?? 0.0;
 
         VramUsedDisplay = metrics.VramUsedGb is double vramUsed ? $"{vramUsed:F1} ГБ" : "—";
-        if (metrics.VramAvailableGb.HasValue)
-            VramAvailableDisplay = $"{metrics.VramAvailableGb.Value:F1} ГБ";
-        if (metrics.VramTotalGb.HasValue)
-            VramTotalDisplay = $"{metrics.VramTotalGb.Value:F1} ГБ";
+        VramAvailableDisplay = metrics.VramAvailableGb is double vramAvailable ? $"{vramAvailable:F1} ГБ" : "—";
+        VramTotalDisplay = metrics.VramTotalGb is double vramTotal ? $"{vramTotal:F1} ГБ" : "—";
 
         SensorSources = metrics.SensorSourceDetails;
 

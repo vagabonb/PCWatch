@@ -505,7 +505,7 @@
                 </Border.ToolTip>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <ContentControl Content="{Binding Constructor.Taskbar.ByKey[VRAM]}" Tag="{StaticResource IconVram}" Style="{StaticResource TaskbarMetricLabel}" Focusable="False"/>
-                    <TextBlock Text="{Binding Dashboard.VramPercentValue, StringFormat={}{0:F0}%}" Style="{StaticResource StripValueStyle}">
+                    <TextBlock Text="{Binding Dashboard.VramPercentDisplay}" Style="{StaticResource StripValueStyle}">
                         <TextBlock.Foreground>
                             <MultiBinding Converter="{StaticResource TaskbarInk}">
                                 <Binding Path="Constructor.Taskbar.ByKey[VRAM].ValueBrush"/>

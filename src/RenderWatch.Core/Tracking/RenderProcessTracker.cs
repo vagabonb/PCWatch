@@ -6,6 +6,7 @@ namespace RenderWatch.Core.Tracking;
 
 public class RenderProcessTracker : IRenderTracker
 {
+    private static readonly string[] DefaultProcessNames = ["blender", "blender-app", "3dsmax", "revit", "cinema 4d"];
     private RenderProfile _currentProfile = new() { Id = "auto", Name = "Автоопределение" };
     private RenderStatus _currentStatus = RenderStatus.Idle;
     private readonly HangDetector _hangDetector = new();
@@ -49,37 +50,9 @@ public class RenderProcessTracker : IRenderTracker
         var result = new TrackerUpdateResult();
         var prevStatus = _currentStatus;
 
-        // 1. Find active target processes
-        Process? mainProc = null;
-        Process? assocProc = null;
-
-        var mainNames = _currentProfile.MainProcessNames.Count > 0
-            ? _currentProfile.MainProcessNames
-            : new List<string> { "blender", "blender-app", "3dsmax", "revit", "cinema 4d" };
-
-        foreach (var name in mainNames)
-        {
-            var procs = Process.GetProcessesByName(name);
-            if (procs.Length > 0)
-            {
-                mainProc = procs[0];
-                // Clean up remaining handles
-                for (int i = 1; i < procs.Length; i++) procs[i].Dispose();
-                break;
-            }
-        }
-
-        foreach (var name in _currentProfile.AssociatedProcessNames)
-        {
-            var procs = Process.GetProcessesByName(name);
-            if (procs.Length > 0)
-            {
-                assocProc = procs[0];
-                for (int i = 1; i < procs.Length; i++) procs[i].Dispose();
-                break;
-            }
-        }
-
+        var (mainProc, assocProc) = FindTargetProcesses(_currentProfile);
+        using var mainProcess = mainProc;
+        using var associatedProcess = mainProc == assocProc ? null : assocProc;
         Process? activeProc = assocProc ?? mainProc;
 
         if (activeProc != null)
@@ -174,10 +147,6 @@ public class RenderProcessTracker : IRenderTracker
             }
         }
 
-        // Clean up process handles
-        mainProc?.Dispose();
-        assocProc?.Dispose();
-
         result.Status = _currentStatus;
         result.AppName = _activeAppName;
         result.SceneName = _activeSceneName;
@@ -192,6 +161,48 @@ public class RenderProcessTracker : IRenderTracker
         }
 
         return result;
+    }
+
+    private static (Process? Main, Process? Associated) FindTargetProcesses(RenderProfile profile)
+    {
+        IReadOnlyList<string> mainNames = profile.MainProcessNames.Count > 0
+            ? profile.MainProcessNames
+            : DefaultProcessNames;
+        var processes = Process.GetProcesses();
+        Process? main = null;
+        Process? associated = null;
+        try
+        {
+            main = FindProcess(processes, mainNames);
+            associated = FindProcess(processes, profile.AssociatedProcessNames);
+            return (main, associated);
+        }
+        catch
+        {
+            main?.Dispose();
+            throw;
+        }
+        finally
+        {
+            foreach (var process in processes)
+            {
+                if (process != main && process != associated) process.Dispose();
+            }
+        }
+    }
+
+    private static Process? FindProcess(Process[] processes, IReadOnlyList<string> names)
+    {
+        foreach (string name in names)
+        {
+            foreach (var process in processes)
+            {
+                if (string.IsNullOrEmpty(name) || string.Equals(process.ProcessName, name, StringComparison.OrdinalIgnoreCase))
+                    return process;
+            }
+        }
+
+        return null;
     }
 
     private void AccumulateStats(HardwareMetrics metrics)

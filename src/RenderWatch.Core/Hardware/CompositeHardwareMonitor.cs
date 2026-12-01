@@ -8,6 +8,12 @@ public class CompositeHardwareMonitor : IHardwareMonitor
 {
     public string ProviderName => "Composite Hardware Monitor";
     public bool IsAvailable => true;
+    internal static bool NeedsNvidiaFallback(HardwareMetrics? nvidia, bool unavailable) =>
+        !unavailable && !(nvidia is
+        {
+            GpuUsagePercent: not null, GpuTemperatureC: not null, GpuClockMhz: not null, GpuPowerWatts: not null,
+            VramUsedGb: not null, VramTotalGb: not null, VramAvailableGb: not null, VramUsagePercent: not null
+        } && nvidia.Fans.Count > 0 && nvidia.Fans.All(fan => fan.Rpm.HasValue && fan.Percent.HasValue));
 
     private readonly SystemActivityMonitor _activityMonitor = new();
     private readonly NativeWin32Monitor _win32Monitor;
@@ -15,7 +21,8 @@ public class CompositeHardwareMonitor : IHardwareMonitor
     private readonly NvidiaSmiFallback _smiFallback;
     private readonly LibreHardwareProvider _lhmProvider;
     private readonly bool _isElevated;
-    private bool _nvmlAvailable;
+    private Task<HardwareMetrics>? _nvmlSample;
+    private readonly LaptopFanSampler _laptopFans = new(OemLaptopFanMonitor.ProbeLaptopFans);
     private bool _isMobileSystem;
     private int _acpiProbeFailCount = 0;
     private DateTime _lastAcpiProbeTime = DateTime.MinValue;
@@ -79,16 +86,6 @@ public class CompositeHardwareMonitor : IHardwareMonitor
 
         try
         {
-            await _nvmlMonitor.InitializeAsync();
-            _nvmlAvailable = _nvmlMonitor.IsAvailable;
-        }
-        catch
-        {
-            _nvmlAvailable = false;
-        }
-
-        try
-        {
             await _lhmProvider.InitializeAsync(monitorPowerSupply: !_isMobileSystem);
         }
         catch
@@ -122,75 +119,28 @@ public class CompositeHardwareMonitor : IHardwareMonitor
         }
         catch { }
 
-        // 2. GPU metrics: Query NVML
+        // Read by priority. A fallback can fill gaps only for the selected adapter.
         HardwareMetrics? nvmlMetrics = null;
-        if (_nvmlAvailable)
+        try
         {
-            try
-            {
-                nvmlMetrics = await _nvmlMonitor.GetMetricsAsync();
-                if (!string.IsNullOrEmpty(nvmlMetrics.GpuName))
-                    result.GpuName = nvmlMetrics.GpuName;
-
-                if (nvmlMetrics.GpuUsagePercent.HasValue)
-                    result.GpuUsagePercent = nvmlMetrics.GpuUsagePercent;
-
-                if (nvmlMetrics.GpuTemperatureC.HasValue)
-                    result.GpuTemperatureC = nvmlMetrics.GpuTemperatureC;
-
-                if (nvmlMetrics.GpuClockMhz.HasValue)
-                    result.GpuClockMhz = nvmlMetrics.GpuClockMhz;
-
-                result.GpuPowerWatts = GpuPowerReading.Normalize(nvmlMetrics.GpuPowerWatts,
-                    nvmlMetrics.GpuUsagePercent, isMobileNvidia: _isMobileSystem);
-
-                if (nvmlMetrics.VramUsedGb.HasValue)
-                {
-                    result.VramUsedGb = nvmlMetrics.VramUsedGb;
-                    result.VramAvailableGb = nvmlMetrics.VramAvailableGb;
-                    result.VramTotalGb = nvmlMetrics.VramTotalGb;
-                    result.VramUsagePercent = nvmlMetrics.VramUsagePercent;
-                }
-
-                if (nvmlMetrics.GpuUsagePercent.HasValue || nvmlMetrics.VramUsedGb.HasValue)
-                {
-                    sources.Add("NVML");
-                }
-            }
-            catch { }
+            nvmlMetrics = await ReadNvidiaAsync();
+            if (nvmlMetrics != null && MergeGpuReadings(result, nvmlMetrics, _isMobileSystem))
+                sources.Add("NVML");
         }
+        catch { }
 
-        // 3. Fallback to nvidia-smi if GPU Usage, VRAM, or Temperature missing
-        if ((!result.GpuUsagePercent.HasValue || !result.VramUsedGb.HasValue || !result.GpuTemperatureC.HasValue) && _smiFallback.IsAvailable)
+        bool nvidiaUnavailable = _nvmlSample != null || _nvmlMonitor.AdapterTemporarilyUnavailable;
+        if (nvidiaUnavailable)
+        {
+            _smiFallback.InvalidateSample();
+        }
+        else if (!result.GpuNameIsAmbiguous &&
+                 (!result.GpuUsagePercent.HasValue || !result.VramUsedGb.HasValue || !result.GpuTemperatureC.HasValue))
         {
             try
             {
-                var smiMetrics = await _smiFallback.GetMetricsAsync();
-                if (string.IsNullOrEmpty(result.GpuName) && !string.IsNullOrEmpty(smiMetrics.GpuName))
-                    result.GpuName = smiMetrics.GpuName;
-
-                if (!result.GpuUsagePercent.HasValue && smiMetrics.GpuUsagePercent.HasValue)
-                {
-                    result.GpuUsagePercent = smiMetrics.GpuUsagePercent;
+                if (_smiFallback.GetLatestMetrics() is { } smiMetrics && MergeGpuReadings(result, smiMetrics, _isMobileSystem))
                     sources.Add("SMI");
-                }
-
-                if (!result.GpuTemperatureC.HasValue && smiMetrics.GpuTemperatureC.HasValue)
-                    result.GpuTemperatureC = smiMetrics.GpuTemperatureC;
-
-                if (!result.GpuClockMhz.HasValue && smiMetrics.GpuClockMhz.HasValue)
-                    result.GpuClockMhz = smiMetrics.GpuClockMhz;
-
-                result.GpuPowerWatts ??= GpuPowerReading.Normalize(smiMetrics.GpuPowerWatts,
-                    smiMetrics.GpuUsagePercent, isMobileNvidia: _isMobileSystem);
-
-                if (!result.VramUsedGb.HasValue && smiMetrics.VramUsedGb.HasValue)
-                {
-                    result.VramUsedGb = smiMetrics.VramUsedGb;
-                    result.VramAvailableGb = smiMetrics.VramAvailableGb;
-                    result.VramTotalGb = smiMetrics.VramTotalGb;
-                    result.VramUsagePercent = smiMetrics.VramUsagePercent;
-                }
             }
             catch { }
         }
@@ -201,7 +151,9 @@ public class CompositeHardwareMonitor : IHardwareMonitor
         {
             if (_lhmProvider.IsAvailable)
             {
-                lhmMetrics = await _lhmProvider.GetMetricsAsync();
+                bool needsNvidia = NeedsNvidiaFallback(nvmlMetrics, nvidiaUnavailable) ||
+                    (!nvidiaUnavailable && result.GpuPowerWatts is null);
+                lhmMetrics = await _lhmProvider.GetMetricsAsync(needsNvidia);
                 result.IsElevatedAdmin = _isElevated;
                 result.PlatformPowerWatts = lhmMetrics.PlatformPowerWatts;
                 result.PowerSupplyOutputWatts = lhmMetrics.PowerSupplyOutputWatts;
@@ -230,38 +182,10 @@ public class CompositeHardwareMonitor : IHardwareMonitor
                     }
                 }
 
-                // Fill GPU metrics if missing from NVML/SMI
-                if (string.IsNullOrEmpty(result.GpuName) && !string.IsNullOrEmpty(lhmMetrics.GpuName))
-                    result.GpuName = lhmMetrics.GpuName;
-
-                if (!result.GpuUsagePercent.HasValue && lhmMetrics.GpuUsagePercent.HasValue)
-                {
-                    result.GpuUsagePercent = lhmMetrics.GpuUsagePercent;
+                bool isMobileNvidia = _isMobileSystem &&
+                    lhmMetrics.GpuName?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) == true;
+                if (MergeGpuReadings(result, lhmMetrics, isMobileNvidia))
                     sources.Add("LHM-GPU");
-                }
-
-                if (!result.GpuTemperatureC.HasValue && lhmMetrics.GpuTemperatureC.HasValue)
-                    result.GpuTemperatureC = lhmMetrics.GpuTemperatureC;
-
-                if (!result.GpuClockMhz.HasValue && lhmMetrics.GpuClockMhz.HasValue)
-                    result.GpuClockMhz = lhmMetrics.GpuClockMhz;
-
-                if (!result.GpuPowerWatts.HasValue && lhmMetrics.GpuPowerWatts.HasValue)
-                {
-                    bool isMobileNvidia = _isMobileSystem &&
-                        lhmMetrics.GpuName?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) == true;
-                    result.GpuPowerWatts = GpuPowerReading.Normalize(lhmMetrics.GpuPowerWatts,
-                        lhmMetrics.GpuUsagePercent, isMobileNvidia);
-                    result.GpuPowerIsIntegrated = lhmMetrics.GpuPowerIsIntegrated;
-                }
-
-                if (!result.VramUsedGb.HasValue && lhmMetrics.VramUsedGb.HasValue)
-                {
-                    result.VramUsedGb = lhmMetrics.VramUsedGb;
-                    result.VramAvailableGb = lhmMetrics.VramAvailableGb;
-                    result.VramTotalGb = lhmMetrics.VramTotalGb;
-                    result.VramUsagePercent = lhmMetrics.VramUsagePercent;
-                }
             }
         }
         catch { }
@@ -286,8 +210,11 @@ public class CompositeHardwareMonitor : IHardwareMonitor
                 for (int f = 0; f < nvmlMetrics.Fans.Count; f++)
                 {
                     var nvFan = nvmlMetrics.Fans[f];
-                    var matchingLhm = fanMap.Values.FirstOrDefault(x =>
+                    var matchingLhm = nvmlMetrics.GpuNameIsAmbiguous || lhmMetrics?.GpuNameIsAmbiguous == true
+                        ? null
+                        : fanMap.Values.FirstOrDefault(x =>
                         (x.Role.Equals("GPU", StringComparison.OrdinalIgnoreCase) || x.Role.Contains("Видеокарта", StringComparison.OrdinalIgnoreCase)) &&
+                        string.Equals(x.HardwareDevice, nvFan.HardwareDevice, StringComparison.OrdinalIgnoreCase) &&
                         (x.Name.EndsWith((f + 1).ToString()) || x.DisplayName.Contains($"#{(f + 1)}")));
 
                     if (matchingLhm != null)
@@ -309,10 +236,8 @@ public class CompositeHardwareMonitor : IHardwareMonitor
             }
 
             // 3. Mobile Laptop Fans (honest OEM hardware registers if on laptop)
-            if (_isMobileSystem)
+            if (_isMobileSystem && await _laptopFans.ReadAsync() is { } oemReading)
             {
-                var oemReading = OemLaptopFanMonitor.ProbeLaptopFans();
-
                 if (oemReading.CpuRpm.HasValue && oemReading.CpuRpm.Value >= 0 && oemReading.CpuRpm.Value < 12000)
                 {
                     var existingCpu = fanMap.Values.FirstOrDefault(f => f.Role.Equals("CPU", StringComparison.OrdinalIgnoreCase) || f.Role.Contains("Процессор", StringComparison.OrdinalIgnoreCase));
@@ -440,15 +365,7 @@ public class CompositeHardwareMonitor : IHardwareMonitor
             result.CpuPowerIsEstimated = true;
         }
 
-        // 7. Laptop GPU Idle Guarantee:
-        // On laptops with hybrid graphics (Optimus/Dynamic Boost), the discrete GPU enters D3 sleep when idle
-        // or during light tasks. If a GPU is detected by hardware inventory, its true physical load is 0.0%,
-        // NEVER "Недоступно"!
-        if (!result.GpuUsagePercent.HasValue && (!string.IsNullOrEmpty(result.GpuName) || result.VramTotalGb.HasValue || result.GpuTemperatureC.HasValue))
-        {
-            result.GpuUsagePercent = 0.0;
-            sources.Add("GPU-Idle");
-        }
+
 
         // Final sanity check for GPU clock:
         // If GPU is in low-power idle / Optimus sleep (usage < 2% and power <= 5W),
@@ -466,6 +383,58 @@ public class CompositeHardwareMonitor : IHardwareMonitor
 
         result.SensorSourceDetails = string.Join(" + ", sources);
         return result;
+    }
+
+    internal static bool MergeGpuReadings(HardwareMetrics target, HardwareMetrics sample, bool isMobileNvidia)
+    {
+        if (string.IsNullOrWhiteSpace(sample.GpuName) ||
+            (sample.GpuUsagePercent is null && sample.GpuTemperatureC is null && sample.GpuClockMhz is null &&
+             sample.GpuPowerWatts is null && sample.VramUsedGb is null && sample.VramTotalGb is null && sample.Fans.Count == 0))
+            return false;
+
+        if (target.GpuName != null &&
+            (target.GpuNameIsAmbiguous || sample.GpuNameIsAmbiguous ||
+             !string.Equals(target.GpuName, sample.GpuName, StringComparison.OrdinalIgnoreCase)))
+            return false;
+
+        target.GpuName ??= sample.GpuName;
+        target.GpuNameIsAmbiguous = sample.GpuNameIsAmbiguous;
+        target.GpuUsagePercent ??= sample.GpuUsagePercent;
+        target.GpuTemperatureC ??= sample.GpuTemperatureC;
+        target.GpuClockMhz ??= sample.GpuClockMhz;
+        if (target.GpuPowerWatts is null)
+        {
+            target.GpuPowerWatts = GpuPowerReading.Normalize(sample.GpuPowerWatts, sample.GpuUsagePercent, isMobileNvidia);
+            target.GpuPowerIsIntegrated = target.GpuPowerWatts.HasValue && sample.GpuPowerIsIntegrated;
+        }
+        target.VramUsedGb ??= sample.VramUsedGb;
+        target.VramAvailableGb ??= sample.VramAvailableGb;
+        target.VramTotalGb ??= sample.VramTotalGb;
+        target.VramUsagePercent ??= sample.VramUsagePercent;
+        return true;
+    }
+
+    private async Task<HardwareMetrics?> ReadNvidiaAsync()
+    {
+        if (_nvmlSample is { IsCompleted: false }) return null;
+        if (_nvmlSample == null && !_nvmlMonitor.ShouldPoll) return null;
+
+        var sample = _nvmlSample ??= Task.Run(_nvmlMonitor.GetMetricsAsync);
+        try
+        {
+            var metrics = await sample.WaitAsync(TimeSpan.FromMilliseconds(75));
+            _nvmlSample = null;
+            return metrics;
+        }
+        catch (TimeoutException)
+        {
+            return null;
+        }
+        catch
+        {
+            _nvmlSample = null;
+            throw;
+        }
     }
 
     private string? GetGpuNameFallback()
@@ -813,7 +782,19 @@ public class CompositeHardwareMonitor : IHardwareMonitor
     {
         _activityMonitor.Dispose();
         _win32Monitor.Dispose();
-        _nvmlMonitor.Dispose();
+        if (_nvmlSample is { IsCompleted: false } sample)
+        {
+            _ = sample.ContinueWith(completed =>
+            {
+                _ = completed.Exception;
+                _nvmlMonitor.Dispose();
+            }, TaskScheduler.Default);
+        }
+        else
+        {
+            _ = _nvmlSample?.Exception;
+            _nvmlMonitor.Dispose();
+        }
         _smiFallback.Dispose();
         _lhmProvider.Dispose();
     }

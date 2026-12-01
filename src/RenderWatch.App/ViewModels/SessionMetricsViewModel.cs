@@ -76,4 +76,15 @@ public class SessionMetricsViewModel : ViewModelBase
         DiskRead.Add(metrics.DiskReadBytesPerSecond);
         DiskWrite.Add(metrics.DiskWriteBytesPerSecond);
     }
+
+    internal void ClearGpuHistory()
+    {
+        GpuLoad.Clear();
+        GpuTemp.Clear();
+        Vram.Clear();
+        _gpuLoadMax = _gpuTempMax = _vramMax = null;
+        OnPropertyChanged(nameof(GpuLoadMax));
+        OnPropertyChanged(nameof(GpuTempMax));
+        OnPropertyChanged(nameof(VramMax));
+    }
 }

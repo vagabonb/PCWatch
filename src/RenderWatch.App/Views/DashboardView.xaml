@@ -107,7 +107,7 @@
 
                 <StackPanel Grid.Column="6" AutomationProperties.Name="VRAM">
                     <TextBlock Text="VRAM" Style="{StaticResource SectionLabel}" ToolTip="Видеопамять"/>
-                    <TextBlock Text="{Binding VramPercentValue, StringFormat={}{0:F0}%}" Style="{StaticResource OverviewValue}"/>
+                    <TextBlock Text="{Binding VramPercentDisplay}" Style="{StaticResource OverviewValue}"/>
                     <ctrl:MiniBarGauge Value="{Binding VramPercentValue}" MaxValue="100" Height="2"
                                        Width="112" Margin="0,22,0,25" HorizontalAlignment="Left"/>
                     <WrapPanel>

@@ -274,7 +274,7 @@
                                         </StackPanel>
                                         <Grid Style="{StaticResource OverviewDial}">
                                             <ctrl:UsageRing Value="{Binding Dashboard.VramPercentValue}" StrokeThickness="3" Style="{StaticResource OverviewRing}"/>
-                                            <TextBlock Text="{Binding Dashboard.VramPercentValue, StringFormat={}{0:F0}%}" Style="{StaticResource DialValue}"/>
+                                            <TextBlock Text="{Binding Dashboard.VramPercentDisplay}" Style="{StaticResource DialValue}"/>
                                         </Grid>
                                         <TextBlock Text="{Binding Dashboard.VramCapacityDisplay}" HorizontalAlignment="Center"
                                                    ToolTip="{Binding Dashboard.VramCapacityDisplay}" Style="{StaticResource OverviewMuted}"/>

@@ -30,6 +30,7 @@ public class JsonHistoryRepository : IHistoryRepository
         if (_isLoaded) return;
 
         _sessions = await JsonDataFile.ReadAsync<List<RenderSession>>(_filePath) ?? [];
+        _sessions.RemoveAll(static session => session is null);
         _isLoaded = true;
     }
 

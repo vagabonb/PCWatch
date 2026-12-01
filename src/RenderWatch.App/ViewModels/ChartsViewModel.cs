@@ -104,11 +104,18 @@ public class ChartsViewModel : ViewModelBase
     public void AddPoints(double? cpu, double? gpu, double? cpuTemp, double? gpuTemp, double? ram, double? vram)
     {
         AddPoint(CpuHistory, cpu ?? 0);
-        AddPoint(GpuHistory, gpu ?? 0);
+        AddPoint(GpuHistory, gpu ?? double.NaN);
         AddPoint(CpuTempHistory, cpuTemp ?? 0);
-        AddPoint(GpuTempHistory, gpuTemp ?? 0);
+        AddPoint(GpuTempHistory, gpuTemp ?? double.NaN);
         AddPoint(RamHistory, ram ?? 0);
-        AddPoint(VramHistory, vram ?? 0);
+        AddPoint(VramHistory, vram ?? double.NaN);
+    }
+
+    internal void ClearGpuHistory()
+    {
+        GpuHistory.Clear();
+        GpuTempHistory.Clear();
+        VramHistory.Clear();
     }
 
     private void AddPoint(ObservableCollection<double> collection, double val)

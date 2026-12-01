@@ -26,7 +26,10 @@ internal sealed record UpdatePackage(Version Version, long Size, string Sha256)
 internal static class PortableUpdateWorker
 {
     internal const string Command = "--install-portable-update";
+    internal const string ReadinessArgument = "--update-ready";
+    internal const string RollbackArgument = "--update-rollback";
     private const string WorkerPrefix = "RenderWatch.UpdateWorker-";
+    private const string ReadinessPrefix = @"Local\PCWatch.UpdateReady.";
 
     internal static string PendingPath(string cache) => Path.Combine(cache, "RenderWatch.pending");
 
@@ -123,35 +126,35 @@ internal static class PortableUpdateWorker
             if (!package.Matches(staged))
                 throw new InvalidDataException("The downloaded file does not match the release version or SHA-256.");
 
-            // File.Replace requires both files on the same volume.
-            for (int attempt = 0; ; attempt++)
-            {
-                try
-                {
-                    File.Replace(staged, target, backup);
-                    break;
-                }
-                catch (IOException ex) when (attempt < 19 && (ex.HResult & 0xFFFF) is 32 or 33)
-                {
-                    Thread.Sleep(250);
-                }
-            }
+            // Both the staged file and its backup are on the target volume.
+            ReplaceFile(staged, target, backup);
 
+            Process? app = null;
             try
             {
-                var startInfo = new ProcessStartInfo(target)
-                {
-                    UseShellExecute = false,
-                    WorkingDirectory = Path.GetDirectoryName(target)!
-                };
-                if (restartMode.Length != 0) startInfo.ArgumentList.Add(restartMode);
-                using var app = Process.Start(startInfo) ?? throw new IOException("Could not start the updated version.");
+                string eventName = ReadinessPrefix + Guid.NewGuid().ToString("N");
+                using var ready = new EventWaitHandle(false, EventResetMode.ManualReset, eventName);
+                app = StartApplication(target, restartMode, ReadinessArgument, eventName);
+                WaitForReady(app, ready);
             }
             catch
             {
-                File.Replace(backup, target, null);
+                if (app != null && !app.HasExited)
+                {
+                    if (!app.CloseMainWindow() || !app.WaitForExit(2_000))
+                    {
+                        try { app.Kill(); }
+                        catch (InvalidOperationException) when (app.HasExited) { }
+                        if (!app.WaitForExit(5_000))
+                            throw new IOException("The unready PC Watch instance could not be stopped for rollback.");
+                    }
+                }
+                ReplaceFile(backup, target, null);
+                try { using var previous = StartApplication(target, restartMode, RollbackArgument); }
+                catch (Exception ex) { Log(cache, ex); }
                 throw;
             }
+            finally { app?.Dispose(); }
 
             TryDelete(pending);
         }
@@ -163,6 +166,66 @@ internal static class PortableUpdateWorker
         finally
         {
             TryDelete(staged);
+        }
+    }
+
+    internal static string? ReadinessEventFromArguments(string[] args)
+    {
+        int index = Array.IndexOf(args, ReadinessArgument);
+        if (index < 0 || index + 1 >= args.Length) return null;
+        string value = args[index + 1];
+        return value.StartsWith(ReadinessPrefix, StringComparison.Ordinal) &&
+            Guid.TryParseExact(value.AsSpan(ReadinessPrefix.Length), "N", out _) ? value : null;
+    }
+
+    internal static void ConfirmReady(string eventName)
+    {
+        if (!EventWaitHandle.TryOpenExisting(eventName, out var ready)) return;
+        using (ready) ready.Set();
+    }
+
+    private static Process StartApplication(string target, string restartMode, params string[] arguments)
+    {
+        var startInfo = new ProcessStartInfo(target)
+        {
+            UseShellExecute = false,
+            WorkingDirectory = Path.GetDirectoryName(target)!
+        };
+        if (restartMode.Length != 0) startInfo.ArgumentList.Add(restartMode);
+        foreach (string argument in arguments) startInfo.ArgumentList.Add(argument);
+        return Process.Start(startInfo) ?? throw new IOException("Could not start PC Watch.");
+    }
+
+    private static void WaitForReady(Process app, EventWaitHandle ready)
+    {
+        var waiting = Stopwatch.StartNew();
+        while (waiting.Elapsed < TimeSpan.FromSeconds(45))
+        {
+            if (app.HasExited)
+                throw new IOException($"The updated PC Watch exited before it was ready (exit code {app.ExitCode}).");
+            if (ready.WaitOne(100))
+            {
+                if (app.WaitForExit(750))
+                    throw new IOException($"The updated PC Watch exited immediately after startup (exit code {app.ExitCode}).");
+                return;
+            }
+        }
+        throw new TimeoutException("The updated PC Watch did not confirm a successful startup.");
+    }
+
+    private static void ReplaceFile(string source, string target, string? backup)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Replace(source, target, backup);
+                return;
+            }
+            catch (IOException ex) when (attempt < 19 && (ex.HResult & 0xFFFF) is 32 or 33)
+            {
+                Thread.Sleep(250);
+            }
         }
     }
 

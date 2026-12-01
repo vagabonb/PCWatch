@@ -244,7 +244,7 @@ public class MetricGraphControl : FrameworkElement
 
         var pointsList = PointsSource as IList<double> ?? PointsSource?.ToList();
         int count = pointsList?.Count ?? 0;
-        bool hasData = count > 0;
+        bool hasCurrentSample = count > 0 && double.IsFinite(pointsList![count - 1]);
         int cap = Math.Max(2, Capacity);
         int startIndex = Math.Max(0, count - cap);
         double paddingH = mini ? 8 : IsFlat ? 0 : 14;
@@ -262,7 +262,7 @@ public class MetricGraphControl : FrameworkElement
 
         string reading = CurrentValueText;
         if (string.IsNullOrWhiteSpace(reading))
-            reading = hasData ? $"{pointsList![count - 1] / divisor:F1} {unit.Trim()}" : "—";
+            reading = hasCurrentSample ? $"{pointsList![count - 1] / divisor:F1} {unit.Trim()}" : "—";
         double valueFontSize = mini ? 12 : flatChart ? (IsTransferRate ? 17 : 21) : IsTransferRate ? 16 : 20;
         var valueTypeface = IsFlat ? ValueTypeface : BlackValueTypeface;
         var value = FormatText(reading, valueFontSize, TextWhiteBrush, valueTypeface);
@@ -287,23 +287,29 @@ public class MetricGraphControl : FrameworkElement
         dc.DrawText(title, new Point(titleX, paddingTop));
 
         string stats = "МОНИТОРИНГ...";
-        if (hasData && !mini)
+        if (count > 0 && !mini)
         {
             int firstStatSample = showDetails ? startIndex : 0;
-            double minimum = pointsList![firstStatSample];
-            double maximum = minimum;
+            double minimum = double.PositiveInfinity;
+            double maximum = double.NegativeInfinity;
             double total = 0;
+            int measured = 0;
             for (int i = firstStatSample; i < count; i++)
             {
-                double sample = pointsList[i];
+                double sample = pointsList![i];
+                if (!double.IsFinite(sample)) continue;
                 minimum = Math.Min(minimum, sample);
                 maximum = Math.Max(maximum, sample);
                 total += sample;
+                measured++;
             }
-            double average = total / (count - firstStatSample);
-            stats = IsTransferRate
-                ? $"МИН: {minimum / divisor:0.#}   МАКС: {maximum / divisor:0.#}   СРЕДН: {average / divisor:0.#}{unit}"
-                : $"МИН: {minimum:F0}{unit}   МАКС: {maximum:F0}{unit}   СРЕДН: {average:F0}{unit}";
+            if (measured > 0)
+            {
+                double average = total / measured;
+                stats = IsTransferRate
+                    ? $"МИН: {minimum / divisor:0.#}   МАКС: {maximum / divisor:0.#}   СРЕДН: {average / divisor:0.#}{unit}"
+                    : $"МИН: {minimum:F0}{unit}   МАКС: {maximum:F0}{unit}   СРЕДН: {average:F0}{unit}";
+            }
         }
 
         dc.DrawText(value, new Point(valueX, paddingTop + (showDetails ? 0 : 2)));
@@ -373,7 +379,7 @@ public class MetricGraphControl : FrameworkElement
             dc.DrawText(label, new Point(graphLeft - label.Width - 6, y - label.Height / 2));
         }
 
-        if (!hasData) return;
+        if (count == 0) return;
 
         double stepX = graphWidth / (cap - 1);
 
@@ -381,29 +387,37 @@ public class MetricGraphControl : FrameworkElement
         var lineGeom = new StreamGeometry();
         var fillGeom = new StreamGeometry();
 
-        double firstPtX = graphRight - ((count - 1 - startIndex) * stepX);
-        double firstPtY = graphBottom - Math.Clamp(pointsList![startIndex] / scaleMax, 0.0, 1.0) * graphHeight;
-
-        double lastX = firstPtX;
-        double lastY = firstPtY;
-
+        Point lastPoint = default;
         using (var lineCtx = lineGeom.Open())
         using (var fillCtx = fillGeom.Open())
         {
-            lineCtx.BeginFigure(new Point(firstPtX, firstPtY), isFilled: false, isClosed: false);
-            fillCtx.BeginFigure(new Point(firstPtX, graphBottom), isFilled: true, isClosed: true);
-            fillCtx.LineTo(new Point(firstPtX, firstPtY), false, false);
-            for (int i = startIndex + 1; i < count; i++)
+            bool segmentOpen = false;
+            for (int i = startIndex; i < count; i++)
             {
-                double px = graphRight - ((count - 1 - i) * stepX);
-                double py = graphBottom - Math.Clamp(pointsList[i] / scaleMax, 0.0, 1.0) * graphHeight;
-                lineCtx.LineTo(new Point(px, py), isStroked: true, isSmoothJoin: true);
-                fillCtx.LineTo(new Point(px, py), false, true);
+                double sample = pointsList![i];
+                if (!double.IsFinite(sample))
+                {
+                    if (segmentOpen) fillCtx.LineTo(new Point(lastPoint.X, graphBottom), false, false);
+                    segmentOpen = false;
+                    continue;
+                }
 
-                lastX = px;
-                lastY = py;
+                double px = graphRight - ((count - 1 - i) * stepX);
+                double py = graphBottom - Math.Clamp(sample / scaleMax, 0.0, 1.0) * graphHeight;
+                lastPoint = new Point(px, py);
+                if (!segmentOpen)
+                {
+                    lineCtx.BeginFigure(lastPoint, isFilled: false, isClosed: false);
+                    fillCtx.BeginFigure(new Point(px, graphBottom), isFilled: true, isClosed: true);
+                }
+                else
+                {
+                    lineCtx.LineTo(lastPoint, isStroked: true, isSmoothJoin: true);
+                }
+                fillCtx.LineTo(lastPoint, false, segmentOpen);
+                segmentOpen = true;
             }
-            fillCtx.LineTo(new Point(lastX, graphBottom), false, false);
+            if (segmentOpen) fillCtx.LineTo(new Point(lastPoint.X, graphBottom), false, false);
         }
 
         lineGeom.Freeze();
@@ -416,9 +430,10 @@ public class MetricGraphControl : FrameworkElement
         dc.DrawGeometry(null, IsFlat ? LinePen : BlackTracePen, lineGeom);
         dc.Pop();
 
+        if (!hasCurrentSample) return;
         if (!IsFlat)
-            dc.DrawEllipse(EndpointHaloBrush, null, new Point(lastX, lastY), mini ? 3 : 4.6, mini ? 3 : 4.6);
+            dc.DrawEllipse(EndpointHaloBrush, null, lastPoint, mini ? 3 : 4.6, mini ? 3 : 4.6);
 
-        dc.DrawEllipse(TextWhiteBrush, null, new Point(lastX, lastY), mini ? 1.4 : 1.8, mini ? 1.4 : 1.8);
+        dc.DrawEllipse(TextWhiteBrush, null, lastPoint, mini ? 1.4 : 1.8, mini ? 1.4 : 1.8);
     }
 }

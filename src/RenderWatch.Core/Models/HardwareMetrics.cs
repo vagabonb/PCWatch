@@ -31,6 +31,7 @@ public class HardwareMetrics
     public bool CpuPowerIsEstimated { get; set; }
 
     public string? GpuName { get; set; }
+    internal bool GpuNameIsAmbiguous { get; set; }
     public double? GpuUsagePercent { get; set; }
     public double? GpuTemperatureC { get; set; }
     public double? GpuClockMhz { get; set; }
@@ -101,7 +102,7 @@ public class HardwareMetrics
 
     public string GpuUsageMicro => GpuUsagePercent.HasValue
         ? $"{Math.Round(GpuUsagePercent.Value).ToString("F0", CultureInfo.InvariantCulture)}%"
-        : "0%";
+        : "—";
 
     public string RamPercentDisplay => RamUsagePercent.HasValue
         ? $"{Math.Round(RamUsagePercent.Value).ToString("F0", CultureInfo.InvariantCulture)}%"

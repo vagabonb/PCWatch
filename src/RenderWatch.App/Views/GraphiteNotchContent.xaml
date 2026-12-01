@@ -109,7 +109,7 @@
                                    ToolTip="Занято / всего" Margin="7,0,0,0"/>
                         <TextBlock Text="VRAM" Style="{StaticResource GraphiteMetricName}"/>
                     </DockPanel>
-                    <TextBlock Text="{Binding Dashboard.VramPercentValue, StringFormat={}{0:F0}%}" Style="{StaticResource GraphiteReading}" Margin="0,1,0,0"/>
+                    <TextBlock Text="{Binding Dashboard.VramPercentDisplay}" Style="{StaticResource GraphiteReading}" Margin="0,1,0,0"/>
                     <ctrl:MetricSparkline Points="{Binding SessionMetrics.Vram}" Style="{StaticResource GraphiteHistory}"/>
                 </StackPanel>
             </Border>

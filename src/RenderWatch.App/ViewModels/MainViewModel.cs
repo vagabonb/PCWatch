@@ -40,7 +40,6 @@ public class MainViewModel : ViewModelBase, IDisposable
     private double _currentPollingIntervalSec = 0.5;
 
     private AppSettings _settings = AppSettings.CreateDefault();
-    private CancellationTokenSource? _monitoringCts;
     private Task? _monitoringTask;
 
     public SessionMetricsViewModel SessionMetrics { get; } = new();
@@ -48,6 +47,7 @@ public class MainViewModel : ViewModelBase, IDisposable
     public ChartsViewModel Charts { get; }
     public NotchTelemetry Notch { get; } = new();
     private HardwareMetrics _notchMetrics = new();
+    private string? _lastGpuName;
     private NotchReading _primaryNotchReading = NotchReading.Empty;
     private NotchReading _secondaryNotchReading = NotchReading.Empty;
     public NotchReading PrimaryNotchReading => _primaryNotchReading;
@@ -77,6 +77,15 @@ public class MainViewModel : ViewModelBase, IDisposable
 
     internal void UpdateDashboard(HardwareMetrics metrics, TrackerUpdateResult tracker)
     {
+        if (!string.IsNullOrWhiteSpace(metrics.GpuName))
+        {
+            if (_lastGpuName != null && !string.Equals(_lastGpuName, metrics.GpuName, StringComparison.OrdinalIgnoreCase))
+            {
+                Charts.ClearGpuHistory();
+                SessionMetrics.ClearGpuHistory();
+            }
+            _lastGpuName = metrics.GpuName;
+        }
         Dashboard.Update(metrics, tracker);
         _notchMetrics = metrics;
         RefreshNotchReadings();
@@ -530,7 +539,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         _notificationService.OnNotification += HandleNotification;
     }
 
-    public async Task InitializeAsync()
+    public async Task InitializeAsync(bool skipUpdateCheck = false)
     {
         var token = _lifetime.Token;
         var autostartCheck = Task.Run(StartupManager.IsAutostartEnabled);
@@ -580,30 +589,10 @@ public class MainViewModel : ViewModelBase, IDisposable
             System.Diagnostics.Debug.WriteLine(ex);
         }
 
-        await _hardwareMonitor.InitializeAsync();
+        if (token.IsCancellationRequested) return;
+        _monitoringTask = Task.Run(() => RunHardwareMonitorAsync(token));
 
-        // Perform immediate first reading so UI is instantly populated
-        try
-        {
-            var initialMetrics = await _hardwareMonitor.GetMetricsAsync();
-            var initialTracker = _tracker.Update(initialMetrics, _settings.HangTimeoutSec);
-            UpdateDashboard(initialMetrics, initialTracker);
-            SessionMetrics.Update(initialMetrics);
-            Notch.Observe(initialMetrics, _settings);
-            Charts.AddPoints(
-                initialMetrics.CpuUsagePercent,
-                initialMetrics.GpuUsagePercent,
-                initialMetrics.CpuTemperatureC,
-                initialMetrics.GpuTemperatureC,
-                initialMetrics.RamUsagePercent,
-                initialMetrics.VramUsagePercent
-            );
-        }
-        catch { }
-
-        StartMonitoringLoop();
-
-        _ = CheckForUpdateAsync(token);
+        if (!skipUpdateCheck) _ = CheckForUpdateAsync(token);
     }
 
     private async Task<bool> LoadSettingsWithRetryAsync(CancellationToken token)
@@ -684,10 +673,20 @@ public class MainViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(SelectedProfile));
     }
 
-    private void StartMonitoringLoop()
+    private async Task RunHardwareMonitorAsync(CancellationToken token)
     {
-        _monitoringCts = new CancellationTokenSource();
-        _monitoringTask = Task.Run(() => MonitoringLoopAsync(_monitoringCts.Token));
+        try
+        {
+            if (token.IsCancellationRequested) return;
+            try { await _hardwareMonitor.InitializeAsync(); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+            await MonitoringLoopAsync(token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        finally
+        {
+            _hardwareMonitor.Dispose();
+        }
     }
 
     internal async Task MonitorBatteryAsync(Func<BatteryReading?> read, CancellationToken token)
@@ -827,10 +826,8 @@ public class MainViewModel : ViewModelBase, IDisposable
 
     public void Dispose()
     {
-        _monitoringCts?.Cancel();
         _lifetime.Cancel();
         _lifetime.Dispose();
-        _monitoringCts?.Dispose();
-        _hardwareMonitor.Dispose();
+        if (_monitoringTask == null) _hardwareMonitor.Dispose();
     }
 }

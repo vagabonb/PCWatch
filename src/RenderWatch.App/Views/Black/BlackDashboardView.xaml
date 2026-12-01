@@ -282,11 +282,11 @@
                         <Grid Style="{StaticResource ColorDial}" Width="112" Height="112" HorizontalAlignment="Center" Margin="0,2,0,10">
                             <ctrl:UsageRing Value="{Binding VramPercentValue}" AutomationProperties.Name="Использование VRAM"/>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{Binding VramPercentValue, StringFormat={}{0:F0}%}" Style="{StaticResource DialReading}"/>
+                                <TextBlock Text="{Binding VramPercentDisplay}" Style="{StaticResource DialReading}"/>
                                 <TextBlock Text="Занято" Style="{StaticResource DialLabel}" Margin="0,2,0,0"/>
                             </StackPanel>
                         </Grid>
-                        <TextBlock Text="{Binding VramPercentValue, StringFormat={}{0:F0}%}" Foreground="#FFFFFF" FontWeight="Normal" FontFamily="{StaticResource FontDisplay}" Style="{StaticResource HardwareUsage}"/>
+                        <TextBlock Text="{Binding VramPercentDisplay}" Foreground="#FFFFFF" FontWeight="Normal" FontFamily="{StaticResource FontDisplay}" Style="{StaticResource HardwareUsage}"/>
                         <ctrl:MiniBarGauge Style="{StaticResource BlackReadout}" Value="{Binding VramPercentValue}" MaxValue="100" Height="3" HorizontalAlignment="Stretch" Margin="0,0,0,16"/>
 
                         <!-- Volume -->

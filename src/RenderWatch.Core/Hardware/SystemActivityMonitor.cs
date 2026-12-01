@@ -13,6 +13,7 @@ public sealed class SystemActivityMonitor : IDisposable
     private IntPtr _writeCounter;
     private IntPtr _diskReadArray;
     private IntPtr _diskWriteArray;
+    private bool _initialized;
     private IReadOnlyList<DiskActivity> _disks = Array.Empty<DiskActivity>();
     private long _lastSampleTimestamp;
     private Dictionary<string, (long Received, long Sent)> _previousAdapters = new();
@@ -46,8 +47,9 @@ public sealed class SystemActivityMonitor : IDisposable
     [DllImport("pdh.dll")]
     private static extern uint PdhCloseQuery(IntPtr query);
 
-    public SystemActivityMonitor()
+    private void Initialize()
     {
+        _initialized = true;
         if (!OperatingSystem.IsWindows()) return;
         try
         {
@@ -73,6 +75,7 @@ public sealed class SystemActivityMonitor : IDisposable
 
     public void Update(HardwareMetrics result)
     {
+        if (!_initialized) Initialize();
         long now = Stopwatch.GetTimestamp();
         double elapsed = _lastSampleTimestamp == 0 ? 0 : (now - _lastSampleTimestamp) / (double)Stopwatch.Frequency;
         if (_lastSampleTimestamp == 0 || elapsed >= 1)

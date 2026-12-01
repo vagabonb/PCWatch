@@ -71,6 +71,15 @@ public class JsonSettingsManager : ISettingsManager
     private static void EnsureDefaultProfiles(AppSettings settings)
     {
         settings.Profiles ??= [];
+        settings.Profiles.RemoveAll(static profile => profile is null);
+        foreach (var profile in settings.Profiles)
+        {
+            profile.MainProcessNames ??= [];
+            profile.AssociatedProcessNames ??= [];
+            profile.LogCompletionPatterns ??= [];
+        }
+        settings.LaunchProfiles ??= [];
+        settings.LaunchProfiles.RemoveAll(static profile => profile is null);
         var defaults = RenderProfile.GetDefaultProfiles();
         foreach (var def in defaults)
         {

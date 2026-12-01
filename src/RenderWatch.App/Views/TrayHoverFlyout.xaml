@@ -127,7 +127,7 @@
                         </Grid.RowDefinitions>
                         <Grid Grid.Row="0">
                             <TextBlock Text="VRAM" Foreground="#707070" FontSize="10" FontWeight="Bold"/>
-                            <TextBlock Text="{Binding Dashboard.VramPercentValue, StringFormat={}{0:F0}%}" Foreground="#FFFFFF" FontWeight="Bold" FontSize="14" HorizontalAlignment="Right"/>
+                            <TextBlock Text="{Binding Dashboard.VramPercentDisplay}" Foreground="#FFFFFF" FontWeight="Bold" FontSize="14" HorizontalAlignment="Right"/>
                         </Grid>
                         <TextBlock Grid.Row="1" Text="{Binding Dashboard.VramDisplay}" Foreground="#A0A0A0" FontSize="10" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </Grid>
@@ -268,7 +268,7 @@
                         </Grid.RowDefinitions>
                         <Grid Grid.Row="0">
                             <TextBlock Text="VRAM" Foreground="#ABA9A4" FontSize="10" FontWeight="Bold"/>
-                            <TextBlock Text="{Binding Dashboard.VramPercentValue, StringFormat={}{0:F0}%}" Foreground="#F5F2EA" FontWeight="Light" FontSize="17" HorizontalAlignment="Right"/>
+                            <TextBlock Text="{Binding Dashboard.VramPercentDisplay}" Foreground="#F5F2EA" FontWeight="Light" FontSize="17" HorizontalAlignment="Right"/>
                         </Grid>
                         <TextBlock Grid.Row="1" Text="{Binding Dashboard.VramCapacityDisplay}" Foreground="#C4C1BB" FontSize="10" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </Grid>

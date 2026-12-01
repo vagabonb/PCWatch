@@ -1,7 +1,5 @@
 using System.Diagnostics;
-using System.IO;
 using System.Security.Principal;
-using System.Text;
 using LibreHardwareMonitor.Hardware;
 using RenderWatch.Core.Models;
 
@@ -92,6 +90,9 @@ public class LibreHardwareProvider : IHardwareMonitor
     }
 
     public Task<HardwareMetrics> GetMetricsAsync()
+        => GetMetricsAsync(pollNvidia: true);
+
+    internal Task<HardwareMetrics> GetMetricsAsync(bool pollNvidia)
     {
         var metrics = new HardwareMetrics
         {
@@ -147,6 +148,10 @@ public class LibreHardwareProvider : IHardwareMonitor
             double? igpuPower = null;
             double? igpuVramUsedBytes = null;
             double? igpuVramTotalBytes = null;
+            IHardware? discreteGpu = null;
+            IHardware? integratedGpu = null;
+            bool discreteNameAmbiguous = false;
+            bool integratedNameAmbiguous = false;
 
             var fanGroup = new Dictionary<string, (IHardware hw, string name, double? rpm, double? percent)>(StringComparer.OrdinalIgnoreCase);
 
@@ -163,6 +168,16 @@ public class LibreHardwareProvider : IHardwareMonitor
 
             void ProcessHardware(IHardware hardware)
             {
+                bool isAmdIntegrated = hardware.HardwareType == HardwareType.GpuAmd &&
+                    (hardware.Name.Contains("Radeon(TM) Graphics", StringComparison.OrdinalIgnoreCase) ||
+                     hardware.Name.Contains("Radeon Graphics", StringComparison.OrdinalIgnoreCase));
+                bool useGpuSensors = hardware.HardwareType switch
+                {
+                    HardwareType.GpuIntel => SelectGpu(hardware, ref integratedGpu, ref integratedNameAmbiguous),
+                    HardwareType.GpuAmd when isAmdIntegrated => SelectGpu(hardware, ref integratedGpu, ref integratedNameAmbiguous),
+                    HardwareType.GpuAmd or HardwareType.GpuNvidia => SelectGpu(hardware, ref discreteGpu, ref discreteNameAmbiguous),
+                    _ => false
+                };
                 if (hardware.HardwareType == HardwareType.Cpu)
                 {
                     foreach (var sensor in hardware.Sensors)
@@ -274,7 +289,7 @@ public class LibreHardwareProvider : IHardwareMonitor
                         }
                     }
                 }
-                else if (hardware.HardwareType == HardwareType.GpuNvidia)
+                else if (hardware.HardwareType == HardwareType.GpuNvidia && useGpuSensors)
                 {
                     discreteGpuName ??= hardware.Name;
                     foreach (var sensor in hardware.Sensors)
@@ -325,11 +340,8 @@ public class LibreHardwareProvider : IHardwareMonitor
                         }
                     }
                 }
-                else if (hardware.HardwareType == HardwareType.GpuAmd)
+                else if (hardware.HardwareType == HardwareType.GpuAmd && useGpuSensors)
                 {
-                    bool isAmdIntegrated = hardware.Name.Contains("Radeon(TM) Graphics", StringComparison.OrdinalIgnoreCase) ||
-                                           hardware.Name.Contains("Radeon Graphics", StringComparison.OrdinalIgnoreCase);
-
                     if (isAmdIntegrated)
                     {
                         igpuName ??= hardware.Name;
@@ -401,7 +413,7 @@ public class LibreHardwareProvider : IHardwareMonitor
                         }
                     }
                 }
-                else if (hardware.HardwareType == HardwareType.GpuIntel)
+                else if (hardware.HardwareType == HardwareType.GpuIntel && useGpuSensors)
                 {
                     igpuName ??= hardware.Name;
                     foreach (var sensor in hardware.Sensors)
@@ -517,6 +529,7 @@ public class LibreHardwareProvider : IHardwareMonitor
 
             foreach (var hardware in _computer.Hardware)
             {
+                if (!pollNvidia && hardware.HardwareType == HardwareType.GpuNvidia) continue;
                 if (hardware.HardwareType != HardwareType.Psu)
                     Traverse(hardware);
                 else if (pollPowerSupply)
@@ -576,8 +589,7 @@ public class LibreHardwareProvider : IHardwareMonitor
             metrics.CpuMaxTemperatureC = calculatedCoreMax ?? cpuPackageTemp ?? cpuTctlTdieTemp ?? cpuCcd1Temp;
             metrics.CpuBaseTemperatureC = motherboardCpuTemp ?? secondaryCpuTemp;
 
-            bool isElevated = IsRunningElevated();
-            metrics.IsElevatedAdmin = isElevated;
+            metrics.IsElevatedAdmin = IsRunningElevated();
 
             var realHardwareTemp = cpuTctlTdieTemp
                 ?? cpuPackageTemp
@@ -609,41 +621,22 @@ public class LibreHardwareProvider : IHardwareMonitor
                 metrics.CpuFrequencyGhz = Math.Round(finalCpuClock.Value / 1000.0, 2);
             }
 
-            // Write live diagnostic log to telemetry_live.log
-            try
-            {
-                string logFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RenderWatch", "telemetry_live.log");
-                var sb = new StringBuilder();
-                sb.AppendLine($"[{DateTime.Now:HH:mm:ss.fff}] Elevated={isElevated}, PawnIoInstalled={LibreHardwareMonitor.PawnIo.PawnIo.IsInstalled}");
-                sb.AppendLine($"Selected: CpuTemp={metrics.CpuTemperatureC}°C, CpuPower={metrics.CpuPowerWatts}W");
-                sb.AppendLine($"Sensors: ccd1={cpuCcd1Temp}, pkg={cpuPackageTemp}, tctl={cpuTctlTdieTemp}, coreAvg={coreAverageTemp}, coreMax={coreMaxTemp}, sec={secondaryCpuTemp}, any={anyCpuTemp}, mobo={motherboardCpuTemp}, pwr={directCpuPower}");
-                foreach (var h in _computer.Hardware)
-                {
-                    sb.AppendLine($"  HW: {h.Name} ({h.HardwareType})");
-                    foreach (var s in h.Sensors)
-                    {
-                        if (s.SensorType == SensorType.Temperature || s.SensorType == SensorType.Power)
-                        {
-                            sb.AppendLine($"     {s.SensorType}: {s.Name} = {s.Value}");
-                        }
-                    }
-                }
-                File.WriteAllText(logFile, sb.ToString());
-            }
-            catch { }
-
             // Assign GPU Metrics (Prioritize Discrete GPU over Integrated GPU)
-            string? chosenName = discreteGpuName ?? igpuName;
-            double? chosenLoad = discreteGpuLoad ?? discreteD3dLoad ?? (igpuLoad.HasValue && igpuLoad.Value > 0 ? igpuLoad : (discreteGpuName != null ? 0.0 : (igpuLoad ?? igpuD3dLoad)));
-            double? chosenTemp = discreteGpuTemp ?? igpuTemp;
-            double? chosenClock = discreteGpuClock ?? igpuClock;
-            double? chosenPower = discreteGpuPower ?? igpuPower;
-            double? chosenVramUsedBytes = discreteVramUsedBytes ?? igpuVramUsedBytes;
-            double? chosenVramTotalBytes = discreteVramTotalBytes ?? igpuVramTotalBytes;
+            bool useDiscrete = discreteGpuName != null && (igpuName == null ||
+                discreteGpuLoad.HasValue || discreteD3dLoad.HasValue || discreteGpuTemp.HasValue ||
+                discreteGpuClock.HasValue || discreteGpuPower.HasValue || discreteVramUsedBytes.HasValue);
+            string? chosenName = useDiscrete ? discreteGpuName : igpuName;
+            double? chosenLoad = useDiscrete ? discreteGpuLoad ?? discreteD3dLoad : igpuLoad ?? igpuD3dLoad;
+            double? chosenTemp = useDiscrete ? discreteGpuTemp : igpuTemp;
+            double? chosenClock = useDiscrete ? discreteGpuClock : igpuClock;
+            double? chosenPower = useDiscrete ? discreteGpuPower : igpuPower;
+            double? chosenVramUsedBytes = useDiscrete ? discreteVramUsedBytes : igpuVramUsedBytes;
+            double? chosenVramTotalBytes = useDiscrete ? discreteVramTotalBytes : igpuVramTotalBytes;
 
             if (!string.IsNullOrEmpty(chosenName))
             {
                 metrics.GpuName = chosenName;
+                metrics.GpuNameIsAmbiguous = useDiscrete ? discreteNameAmbiguous : integratedNameAmbiguous;
             }
             if (chosenLoad.HasValue)
             {
@@ -667,7 +660,7 @@ public class LibreHardwareProvider : IHardwareMonitor
             if (chosenPower.HasValue)
             {
                 metrics.GpuPowerWatts = Math.Round(chosenPower.Value, 1);
-                metrics.GpuPowerIsIntegrated = !discreteGpuPower.HasValue;
+                metrics.GpuPowerIsIntegrated = !useDiscrete;
             }
             if (chosenVramTotalBytes.HasValue && chosenVramTotalBytes.Value > 0)
             {
@@ -689,6 +682,14 @@ public class LibreHardwareProvider : IHardwareMonitor
         }
 
         return Task.FromResult(metrics);
+    }
+
+    private static bool SelectGpu(IHardware hardware, ref IHardware? selected, ref bool ambiguous)
+    {
+        selected ??= hardware;
+        if (ReferenceEquals(hardware, selected)) return true;
+        ambiguous |= string.Equals(hardware.Name, selected.Name, StringComparison.OrdinalIgnoreCase);
+        return false;
     }
 
     private static double? ReadPowerSupplyOutput(IHardware hardware)

@@ -40,6 +40,24 @@ public class ProcessTrackerTests
     }
 
     [Fact]
+    public void Tracker_DetectsAnAssociatedProcessAlsoListedAsMain()
+    {
+        using var current = System.Diagnostics.Process.GetCurrentProcess();
+        var tracker = new RenderProcessTracker
+        {
+            CurrentProfile = new RenderProfile
+            {
+                MainProcessNames = new() { $"Missing-{Guid.NewGuid():N}", current.ProcessName.ToUpperInvariant() },
+                AssociatedProcessNames = new() { current.ProcessName }
+            }
+        };
+
+        var result = tracker.Update(new HardwareMetrics { CpuUsagePercent = 0, GpuUsagePercent = 0 }, 60);
+        Assert.Equal(RenderStatus.Rendering, result.Status);
+        Assert.Contains(current.ProcessName, result.StatusDetectionSource, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Tracker_ForceCompleteResetsSession()
     {
         var tracker = new RenderProcessTracker();

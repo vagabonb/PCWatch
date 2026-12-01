@@ -65,6 +65,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        string? readinessEvent = PortableUpdateWorker.ReadinessEventFromArguments(e.Args);
 
         try
         {
@@ -130,18 +131,42 @@ public partial class App : Application
             }
 
             // Asynchronously load settings, profiles, and start hardware telemetry loop
-            _ = mainViewModel.InitializeAsync();
+            _ = InitializeViewModelAsync(mainViewModel, readinessEvent,
+                e.Args.Contains(PortableUpdateWorker.RollbackArgument));
         }
         catch (Exception ex)
         {
-            try
-            {
-                File.AppendAllText(Path.Combine(DataDirectory, "error.log"), $"[{DateTime.Now}] OnStartup Exception: {ex}\n");
-            }
-            catch { }
-            MessageBox.Show($"Ошибка инициализации PC Watch:\n{ex.Message}\n\nПодробности в error.log", "PC Watch", MessageBoxButton.OK, MessageBoxImage.Error);
-            Shutdown();
+            ReportStartupFailure(ex, readinessEvent != null);
         }
+    }
+
+    private async Task InitializeViewModelAsync(MainViewModel viewModel, string? readinessEvent, bool rolledBack)
+    {
+        try
+        {
+            await viewModel.InitializeAsync(skipUpdateCheck: rolledBack || readinessEvent != null);
+            if (readinessEvent != null && viewModel.AreSettingsLoaded)
+            {
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                PortableUpdateWorker.ConfirmReady(readinessEvent);
+            }
+        }
+        catch (Exception ex)
+        {
+            ReportStartupFailure(ex, readinessEvent != null);
+        }
+    }
+
+    private void ReportStartupFailure(Exception exception, bool updating)
+    {
+        try
+        {
+            File.AppendAllText(Path.Combine(DataDirectory, "error.log"), $"[{DateTime.Now}] OnStartup Exception: {exception}\n");
+        }
+        catch { }
+        if (!updating)
+            MessageBox.Show($"Ошибка инициализации PC Watch:\n{exception.Message}\n\nПодробности в error.log", "PC Watch", MessageBoxButton.OK, MessageBoxImage.Error);
+        Shutdown(1);
     }
 
     internal void ActivateFromSecondLaunch()

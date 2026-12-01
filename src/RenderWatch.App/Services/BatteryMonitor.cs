@@ -34,9 +34,10 @@ internal sealed class BatteryMonitor
         bool charging = battery?.Charging > 0 ||
             (power is { BatteryFlag: not Unknown } flags && (flags.BatteryFlag & Charging) != 0);
         int rate = battery?.Rate ?? int.MinValue;
-        var mode = charging ? BatteryMode.Charging
-            : power?.ACLineStatus == 1 || (power?.ACLineStatus != 0 && battery?.AcOnLine > 0) ? BatteryMode.PluggedIn
-            : power?.ACLineStatus == 0 || battery?.Discharging > 0 || (rate < 0 && rate != int.MinValue) ? BatteryMode.OnBattery
+        var mode = power?.ACLineStatus == 0 ? BatteryMode.OnBattery
+            : charging ? BatteryMode.Charging
+            : power?.ACLineStatus == 1 || battery?.AcOnLine > 0 ? BatteryMode.PluggedIn
+            : battery?.Discharging > 0 || (rate < 0 && rate != int.MinValue) ? BatteryMode.OnBattery
             : BatteryMode.Unknown;
         double? watts = mode switch
         {
