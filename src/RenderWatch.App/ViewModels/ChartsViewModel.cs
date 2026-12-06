@@ -15,11 +15,11 @@ public class ChartsViewModel : ViewModelBase
     private ISettingsManager? _settingsManager;
 
     public ObservableCollection<double> CpuHistory { get; } = new();
-    public ObservableCollection<double> GpuHistory { get; } = new();
+    public ObservableCollection<double> GpuHistory { get; } = new ContinuousChartHistory();
     public ObservableCollection<double> CpuTempHistory { get; } = new();
-    public ObservableCollection<double> GpuTempHistory { get; } = new();
+    public ObservableCollection<double> GpuTempHistory { get; } = new ContinuousChartHistory();
     public ObservableCollection<double> RamHistory { get; } = new();
-    public ObservableCollection<double> VramHistory { get; } = new();
+    public ObservableCollection<double> VramHistory { get; } = new ContinuousChartHistory();
 
     public int SelectedMetricTab
     {

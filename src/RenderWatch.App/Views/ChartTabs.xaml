@@ -271,12 +271,14 @@
                     <ctrl:MetricGraphControl Style="{StaticResource GraphTile}" Title="GPU"
                             Tag="{StaticResource GpuIcon}"
                             PointsSource="{Binding GpuHistory}"
+                            CurrentValueText="{Binding DataContext.Dashboard.GpuChartValue, RelativeSource={RelativeSource AncestorType=Window}}"
                             TemperatureText="{Binding DataContext.Dashboard.GpuTempDisplay, RelativeSource={RelativeSource AncestorType=Window}}"/>
                     <ctrl:MetricGraphControl Style="{StaticResource GraphTile}" Title="RAM"
                             Tag="{StaticResource RamIcon}"
                             PointsSource="{Binding RamHistory}"/>
                     <ctrl:MetricGraphControl Style="{StaticResource GraphTile}" Title="VRAM"
                             Tag="{StaticResource VramIcon}"
+                            CurrentValueText="{Binding DataContext.Dashboard.VramChartValue, RelativeSource={RelativeSource AncestorType=Window}}"
                             PointsSource="{Binding VramHistory}"/>
                     <ctrl:MetricGraphControl Style="{StaticResource RateTile}" Title="Сеть · Приём"
                             Tag="{StaticResource NetworkIcon}"
@@ -305,6 +307,7 @@
                     <ctrl:MetricGraphControl Style="{StaticResource TemperatureTile}" Title="Температура GPU"
                             Unit="°C"
                             MaxValue="100"
+                            CurrentValueText="{Binding DataContext.Dashboard.GpuTempDisplay, RelativeSource={RelativeSource AncestorType=Window}}"
                             PointsSource="{Binding GpuTempHistory}"/>
                 </UniformGrid>
             </ScrollViewer>
@@ -335,6 +338,7 @@
                 <StackPanel>
                     <ctrl:MetricGraphControl Style="{StaticResource DetailChart}" Title="GPU"
                             Tag="{StaticResource GpuIcon}"
+                            CurrentValueText="{Binding DataContext.Dashboard.GpuChartValue, RelativeSource={RelativeSource AncestorType=Window}}"
                             PointsSource="{Binding GpuHistory}"/>
                     <UniformGrid Columns="4" Style="{StaticResource InfoRow}">
                         <HeaderedContentControl Style="{StaticResource MetricInfo}" Header="Видеокарта"
@@ -400,6 +404,7 @@
                 </Grid.RowDefinitions>
                 <ctrl:MetricGraphControl Height="Auto" Style="{StaticResource DetailChart}" Title="VRAM"
                         Tag="{StaticResource VramIcon}"
+                        CurrentValueText="{Binding DataContext.Dashboard.VramChartValue, RelativeSource={RelativeSource AncestorType=Window}}"
                         PointsSource="{Binding VramHistory}"/>
                 <UniformGrid Grid.Row="1" Columns="2" Style="{StaticResource InfoRow}">
                     <HeaderedContentControl Style="{StaticResource MetricInfo}" Header="Занято / всего"

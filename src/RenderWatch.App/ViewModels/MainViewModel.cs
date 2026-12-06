@@ -69,9 +69,9 @@ public class MainViewModel : ViewModelBase, IDisposable
         };
         var secondary = shape == NotchLayout.Island ? Constructor.IslandSecondMetric : NotchRingMetric.None;
         bool primaryChanged = SetField(ref _primaryNotchReading,
-            NotchReading.Create(primary, _notchMetrics, battery, SessionMetrics), nameof(PrimaryNotchReading));
+            NotchReading.Create(primary, _notchMetrics, Dashboard.GpuReadings, battery, SessionMetrics), nameof(PrimaryNotchReading));
         bool secondaryChanged = SetField(ref _secondaryNotchReading,
-            NotchReading.Create(secondary, _notchMetrics, battery, SessionMetrics), nameof(SecondaryNotchReading));
+            NotchReading.Create(secondary, _notchMetrics, Dashboard.GpuReadings, battery, SessionMetrics), nameof(SecondaryNotchReading));
         if (primaryChanged || secondaryChanged) OnPropertyChanged(nameof(NotchHint));
     }
 

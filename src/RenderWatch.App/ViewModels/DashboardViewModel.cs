@@ -68,6 +68,8 @@ public class DashboardViewModel : ViewModelBase
 {
     public BatteryViewModel Battery { get; } = new();
     private HardwareMetrics? _powerMetrics;
+    private readonly GpuDisplayReadings _gpuDisplayReadings = new();
+    internal HardwareMetrics GpuReadings => _gpuDisplayReadings.Current;
     private string _systemPowerText = "—";
     private string _cpuPowerReadout = "—";
     private string _gpuPowerReadout = "—";
@@ -160,6 +162,7 @@ public class DashboardViewModel : ViewModelBase
     private string _gpuClockDisplay = "Недоступно";
     private string _gpuPowerDisplay = "Недоступно";
     private double _gpuPercentValue;
+    private string _gpuChartValue = "—";
 
     private string _ramDisplay = "Недоступно";
     private string _ramCompactDisplay = "Недоступно";
@@ -180,6 +183,7 @@ public class DashboardViewModel : ViewModelBase
     private string _vramAvailableDisplay = "Недоступно";
     private string _vramTotalDisplay = "Недоступно";
     private double _vramPercentValue;
+    private string _vramChartValue = "—";
 
     private string _sensorSources = string.Empty;
     private bool _isTaskbarStripLightMode;
@@ -287,6 +291,7 @@ public class DashboardViewModel : ViewModelBase
     public string GpuClockDisplay { get => _gpuClockDisplay; set => SetField(ref _gpuClockDisplay, value); }
     public string GpuPowerDisplay { get => _gpuPowerDisplay; set => SetField(ref _gpuPowerDisplay, value); }
     public double GpuPercentValue { get => _gpuPercentValue; set => SetField(ref _gpuPercentValue, value); }
+    public string GpuChartValue { get => _gpuChartValue; private set => SetField(ref _gpuChartValue, value); }
 
     public string RamDisplay { get => _ramDisplay; set => SetField(ref _ramDisplay, value); }
     private string _ramCapacityDisplay = "Недоступно";
@@ -319,6 +324,7 @@ public class DashboardViewModel : ViewModelBase
     public string VramAvailableDisplay { get => _vramAvailableDisplay; set => SetField(ref _vramAvailableDisplay, value); }
     public string VramTotalDisplay { get => _vramTotalDisplay; set => SetField(ref _vramTotalDisplay, value); }
     public double VramPercentValue { get => _vramPercentValue; set => SetField(ref _vramPercentValue, value); }
+    public string VramChartValue { get => _vramChartValue; private set => SetField(ref _vramChartValue, value); }
 
     public string SensorSources { get => _sensorSources; set => SetField(ref _sensorSources, value); }
 
@@ -392,9 +398,11 @@ public class DashboardViewModel : ViewModelBase
 
     public void Update(HardwareMetrics metrics, TrackerUpdateResult tracker)
     {
+        _gpuDisplayReadings.Observe(metrics);
+        var gpu = GpuReadings;
         _powerMetrics = metrics;
         SetField(ref _cpuPowerReadout, FormatPowerReadout(metrics.CpuPowerIsEstimated ? null : metrics.CpuPowerWatts), nameof(CpuPowerReadout));
-        SetField(ref _gpuPowerReadout, FormatPowerReadout(metrics.GpuPowerWatts), nameof(GpuPowerReadout));
+        SetField(ref _gpuPowerReadout, FormatPowerReadout(gpu.GpuPowerWatts), nameof(GpuPowerReadout));
         RefreshSystemPower();
         UpdateDiskActivities(metrics.PhysicalDisks);
         DiskRead = FormatRate(metrics.DiskReadBytesPerSecond);
@@ -423,12 +431,13 @@ public class DashboardViewModel : ViewModelBase
         CpuPowerDisplay = metrics.CpuPowerDisplay;
         CpuPercentValue = metrics.CpuUsagePercent ?? 0.0;
 
-        GpuName = string.IsNullOrWhiteSpace(metrics.GpuName) ? "—" : metrics.GpuName;
-        GpuUsageDisplay = metrics.GpuUsageDisplay;
-        GpuTempDisplay = metrics.GpuTempDisplay;
-        GpuClockDisplay = metrics.GpuClockDisplay;
-        GpuPowerDisplay = metrics.GpuPowerDisplay;
-        GpuPercentValue = metrics.GpuUsagePercent ?? 0.0;
+        GpuName = gpu.GpuName ?? "—";
+        GpuUsageDisplay = gpu.GpuUsageDisplay;
+        GpuTempDisplay = gpu.GpuTempDisplay;
+        GpuClockDisplay = gpu.GpuClockDisplay;
+        GpuPowerDisplay = gpu.GpuPowerDisplay;
+        GpuPercentValue = gpu.GpuUsagePercent ?? 0.0;
+        GpuChartValue = gpu.GpuUsagePercent is double gpuUsage ? $"{gpuUsage:F1} %" : "—";
 
         RamDisplay = metrics.RamDisplay;
         RamCapacityDisplay = FormatMemoryCapacity(metrics.RamUsedGb, metrics.RamTotalGb);
@@ -442,19 +451,20 @@ public class DashboardViewModel : ViewModelBase
             RamTotalDisplay = $"{metrics.RamTotalGb.Value:F1} ГБ";
 
         CpuTempMicro = metrics.CpuTempMicro;
-        GpuTempMicro = metrics.GpuTempMicro;
+        GpuTempMicro = gpu.GpuTempMicro;
         CpuUsageMicro = metrics.CpuUsageMicro;
-        GpuUsageMicro = metrics.GpuUsageMicro;
+        GpuUsageMicro = gpu.GpuUsageMicro;
         RamPercentDisplay = metrics.RamPercentDisplay;
 
-        VramDisplay = metrics.VramDisplay;
-        VramPercentDisplay = metrics.VramUsagePercent is double vramUsage ? $"{vramUsage:F0}%" : "—";
-        VramCapacityDisplay = FormatMemoryCapacity(metrics.VramUsedGb, metrics.VramTotalGb);
-        VramPercentValue = metrics.VramUsagePercent ?? 0.0;
+        VramDisplay = gpu.VramDisplay;
+        VramPercentDisplay = gpu.VramUsagePercent is double vramUsage ? $"{vramUsage:F0}%" : "—";
+        VramCapacityDisplay = FormatMemoryCapacity(gpu.VramUsedGb, gpu.VramTotalGb);
+        VramPercentValue = gpu.VramUsagePercent ?? 0.0;
+        VramChartValue = gpu.VramUsagePercent is double vramChartUsage ? $"{vramChartUsage:F1} %" : "—";
 
-        VramUsedDisplay = metrics.VramUsedGb is double vramUsed ? $"{vramUsed:F1} ГБ" : "—";
-        VramAvailableDisplay = metrics.VramAvailableGb is double vramAvailable ? $"{vramAvailable:F1} ГБ" : "—";
-        VramTotalDisplay = metrics.VramTotalGb is double vramTotal ? $"{vramTotal:F1} ГБ" : "—";
+        VramUsedDisplay = gpu.VramUsedGb is double vramUsed ? $"{vramUsed:F1} ГБ" : "—";
+        VramAvailableDisplay = gpu.VramAvailableGb is double vramAvailable ? $"{vramAvailable:F1} ГБ" : "—";
+        VramTotalDisplay = gpu.VramTotalGb is double vramTotal ? $"{vramTotal:F1} ГБ" : "—";
 
         SensorSources = metrics.SensorSourceDetails;
 

@@ -194,7 +194,8 @@ public class CompositeHardwareMonitor : IHardwareMonitor
         catch { }
 
         _nvidiaPresence.ObserveSensorName(result.GpuName);
-        result.GpuName ??= _nvidiaPresence.PreferredName;
+        if (result.GpuName is null or "NVIDIA GPU")
+            result.GpuName = _nvidiaPresence.PreferredName ?? result.GpuName;
 
         // 4b. Fan metrics collection & honest hardware merging (Pure Physical Sensors - Zero Simulation)
         try

@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
+using RenderWatch.App.ViewModels;
 
 namespace RenderWatch.App.Controls;
 
@@ -387,6 +388,9 @@ public class MetricGraphControl : FrameworkElement
         var lineGeom = new StreamGeometry();
         var fillGeom = new StreamGeometry();
 
+        // Keep the trace moving through missing GPU samples without changing the statistics above.
+        var continuousHistory = pointsList as ContinuousChartHistory;
+        double lastSample = continuousHistory?.LastSampleBefore(startIndex) ?? double.NaN;
         Point lastPoint = default;
         using (var lineCtx = lineGeom.Open())
         using (var fillCtx = fillGeom.Open())
@@ -395,6 +399,14 @@ public class MetricGraphControl : FrameworkElement
             for (int i = startIndex; i < count; i++)
             {
                 double sample = pointsList![i];
+                if (double.IsFinite(sample))
+                {
+                    if (continuousHistory != null) lastSample = sample;
+                }
+                else
+                {
+                    sample = lastSample;
+                }
                 if (!double.IsFinite(sample))
                 {
                     if (segmentOpen) fillCtx.LineTo(new Point(lastPoint.X, graphBottom), false, false);

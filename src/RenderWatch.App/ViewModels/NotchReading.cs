@@ -9,7 +9,8 @@ public sealed record NotchReading(NotchRingMetric Metric, string Text, double Fi
     private static readonly string[] RateUnits = ["Б", "К", "М", "Г", "Т"];
     public bool IsSet => Metric != NotchRingMetric.None;
 
-    internal static NotchReading Create(NotchRingMetric metric, HardwareMetrics metrics, BatteryViewModel battery, SessionMetricsViewModel history)
+    internal static NotchReading Create(NotchRingMetric metric, HardwareMetrics metrics, HardwareMetrics gpu,
+        BatteryViewModel battery, SessionMetricsViewModel history)
     {
         if (metric == NotchRingMetric.None) return Empty;
 
@@ -17,11 +18,11 @@ public sealed record NotchReading(NotchRingMetric Metric, string Text, double Fi
         return metric switch
         {
             NotchRingMetric.CpuLoad => Display(metric, title, metrics.CpuUsagePercent),
-            NotchRingMetric.GpuLoad => Display(metric, title, metrics.GpuUsagePercent),
+            NotchRingMetric.GpuLoad => Display(metric, title, gpu.GpuUsagePercent),
             NotchRingMetric.Ram => Display(metric, title, metrics.RamUsagePercent),
-            NotchRingMetric.Vram => Display(metric, title, metrics.VramUsagePercent),
+            NotchRingMetric.Vram => Display(metric, title, gpu.VramUsagePercent),
             NotchRingMetric.CpuTemperature => Display(metric, title, metrics.CpuTemperatureC, temperature: true),
-            NotchRingMetric.GpuTemperature => Display(metric, title, metrics.GpuTemperatureC, temperature: true),
+            NotchRingMetric.GpuTemperature => Display(metric, title, gpu.GpuTemperatureC, temperature: true),
             NotchRingMetric.Battery => new(metric, battery.ChargeText, battery.RingFill, $"{title} · {battery.ChargeText}", battery.AccentBrush),
             NotchRingMetric.DiskRead => Transfer(metric, title, metrics.DiskReadBytesPerSecond, history.DiskRead.Scale),
             NotchRingMetric.DiskWrite => Transfer(metric, title, metrics.DiskWriteBytesPerSecond, history.DiskWrite.Scale),
