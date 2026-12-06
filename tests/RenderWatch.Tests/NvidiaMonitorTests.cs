@@ -96,7 +96,7 @@ public sealed class NvidiaMonitorTests
     }
 
     [Fact]
-    public void AllowsIntegratedGraphicsToTakeOverWhenNvidiaReportsNoSensors()
+    public void EmptySensorSampleDoesNotReserveAnAdapter()
     {
         var target = new HardwareMetrics();
         var nvidia = new HardwareMetrics { GpuName = "NVIDIA GeForce RTX" };
@@ -106,5 +106,67 @@ public sealed class NvidiaMonitorTests
         Assert.True(CompositeHardwareMonitor.MergeGpuReadings(target, integrated, isMobileNvidia: false));
         Assert.Equal("AMD Radeon Graphics", target.GpuName);
         Assert.Equal(12d, target.GpuUsagePercent);
+    }
+
+    [Fact]
+    public void PrefersNvidiaDuringSensorGapsAndBriefDeviceTreeFailures()
+    {
+        long now = 0;
+        var reading = new NvidiaAdapterPresence.Observation(NvidiaAdapterPresence.State.Present, "NVIDIA GeForce RTX");
+        var presence = new NvidiaAdapterPresence(() => reading, () => now);
+        Assert.Equal(NvidiaAdapterPresence.State.Present, presence.Refresh());
+
+        reading = new(NvidiaAdapterPresence.State.Offline);
+        now = 100;
+        Assert.Equal(NvidiaAdapterPresence.State.Present, presence.Refresh());
+        now = 2_000;
+        Assert.Equal(NvidiaAdapterPresence.State.Present, presence.Refresh());
+
+        reading = new(NvidiaAdapterPresence.State.Unknown);
+        now = 4_000;
+        Assert.Equal(NvidiaAdapterPresence.State.Present, presence.Refresh());
+
+        reading = new(NvidiaAdapterPresence.State.Offline);
+        now = 6_000;
+        Assert.Equal(NvidiaAdapterPresence.State.Present, presence.Refresh());
+        Assert.False(presence.CanUseFallbackGpu("AMD Radeon Graphics"));
+        Assert.True(presence.CanUseFallbackGpu("NVIDIA GeForce RTX"));
+        Assert.Equal("NVIDIA GeForce RTX", presence.PreferredName);
+    }
+
+    [Fact]
+    public void AllowsIntegratedGraphicsAfterConfirmedDisableAndPrefersNvidiaOnReturn()
+    {
+        long now = 0;
+        var reading = new NvidiaAdapterPresence.Observation(NvidiaAdapterPresence.State.Present);
+        var presence = new NvidiaAdapterPresence(() => reading, () => now);
+        presence.Refresh();
+        presence.ObserveSensorName("NVIDIA GeForce RTX");
+        Assert.Equal("NVIDIA GeForce RTX", presence.PreferredName);
+
+        reading = new(NvidiaAdapterPresence.State.Offline);
+        now = 2_000;
+        Assert.Equal(NvidiaAdapterPresence.State.Present, presence.Refresh());
+        now = 4_000;
+        Assert.Equal(NvidiaAdapterPresence.State.Offline, presence.Refresh());
+        Assert.Null(presence.PreferredName);
+        Assert.True(presence.CanUseFallbackGpu("Intel Iris Xe"));
+        Assert.False(presence.CanUseFallbackGpu("NVIDIA GeForce RTX"));
+
+        reading = new(NvidiaAdapterPresence.State.Present, "NVIDIA GeForce RTX");
+        now = 6_000;
+        Assert.Equal(NvidiaAdapterPresence.State.Present, presence.Refresh());
+        Assert.False(presence.CanUseFallbackGpu("Intel Iris Xe"));
+        Assert.Equal("NVIDIA GeForce RTX", presence.PreferredName);
+    }
+
+    [Fact]
+    public void UsesIntegratedGraphicsImmediatelyWhenNvidiaIsAlreadyDisabledAtStartup()
+    {
+        var presence = new NvidiaAdapterPresence(() => new(NvidiaAdapterPresence.State.Offline), () => 0);
+
+        Assert.Equal(NvidiaAdapterPresence.State.Offline, presence.Refresh());
+        Assert.Null(presence.PreferredName);
+        Assert.True(presence.CanUseFallbackGpu("AMD Radeon Graphics"));
     }
 }

@@ -18,15 +18,16 @@ public class CompositeHardwareMonitor : IHardwareMonitor
     private readonly SystemActivityMonitor _activityMonitor = new();
     private readonly NativeWin32Monitor _win32Monitor;
     private readonly NvmlMonitor _nvmlMonitor;
+    private readonly NvidiaAdapterPresence _nvidiaPresence = new();
     private readonly NvidiaSmiFallback _smiFallback;
     private readonly LibreHardwareProvider _lhmProvider;
     private readonly bool _isElevated;
     private Task<HardwareMetrics>? _nvmlSample;
+    private bool _discardNvmlSample;
     private readonly LaptopFanSampler _laptopFans = new(OemLaptopFanMonitor.ProbeLaptopFans);
     private bool _isMobileSystem;
     private int _acpiProbeFailCount = 0;
     private DateTime _lastAcpiProbeTime = DateTime.MinValue;
-    private string? _cachedGpuName;
     private string? _cachedMotherboardProduct;
     private string? _cachedCpuName;
 
@@ -120,16 +121,17 @@ public class CompositeHardwareMonitor : IHardwareMonitor
         catch { }
 
         // Read by priority. A fallback can fill gaps only for the selected adapter.
+        bool nvidiaOffline = _nvidiaPresence.Refresh() == NvidiaAdapterPresence.State.Offline;
         HardwareMetrics? nvmlMetrics = null;
         try
         {
-            nvmlMetrics = await ReadNvidiaAsync();
+            nvmlMetrics = await ReadNvidiaAsync(poll: !nvidiaOffline);
             if (nvmlMetrics != null && MergeGpuReadings(result, nvmlMetrics, _isMobileSystem))
                 sources.Add("NVML");
         }
         catch { }
 
-        bool nvidiaUnavailable = _nvmlSample != null || _nvmlMonitor.AdapterTemporarilyUnavailable;
+        bool nvidiaUnavailable = nvidiaOffline || _nvmlSample != null || _nvmlMonitor.AdapterTemporarilyUnavailable;
         if (nvidiaUnavailable)
         {
             _smiFallback.InvalidateSample();
@@ -184,11 +186,15 @@ public class CompositeHardwareMonitor : IHardwareMonitor
 
                 bool isMobileNvidia = _isMobileSystem &&
                     lhmMetrics.GpuName?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) == true;
-                if (MergeGpuReadings(result, lhmMetrics, isMobileNvidia))
+                if (_nvidiaPresence.CanUseFallbackGpu(lhmMetrics.GpuName) &&
+                    MergeGpuReadings(result, lhmMetrics, isMobileNvidia))
                     sources.Add("LHM-GPU");
             }
         }
         catch { }
+
+        _nvidiaPresence.ObserveSensorName(result.GpuName);
+        result.GpuName ??= _nvidiaPresence.PreferredName;
 
         // 4b. Fan metrics collection & honest hardware merging (Pure Physical Sensors - Zero Simulation)
         try
@@ -414,10 +420,17 @@ public class CompositeHardwareMonitor : IHardwareMonitor
         return true;
     }
 
-    private async Task<HardwareMetrics?> ReadNvidiaAsync()
+    private async Task<HardwareMetrics?> ReadNvidiaAsync(bool poll)
     {
+        if (!poll) _discardNvmlSample = _nvmlSample != null;
         if (_nvmlSample is { IsCompleted: false }) return null;
-        if (_nvmlSample == null && !_nvmlMonitor.ShouldPoll) return null;
+        if (_discardNvmlSample)
+        {
+            _ = _nvmlSample?.Exception;
+            _nvmlSample = null;
+            _discardNvmlSample = false;
+        }
+        if (_nvmlSample == null && (!poll || !_nvmlMonitor.ShouldPoll)) return null;
 
         var sample = _nvmlSample ??= Task.Run(_nvmlMonitor.GetMetricsAsync);
         try
@@ -435,65 +448,6 @@ public class CompositeHardwareMonitor : IHardwareMonitor
             _nvmlSample = null;
             throw;
         }
-    }
-
-    private string? GetGpuNameFallback()
-    {
-        if (!string.IsNullOrEmpty(_cachedGpuName)) return _cachedGpuName;
-        try
-        {
-            if (OperatingSystem.IsWindows())
-            {
-                // 1. Instant zero-privilege registry probing for discrete GPU
-                for (int i = 0; i <= 6; i++)
-                {
-                    try
-                    {
-                        using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Control\Class\{{4d36e968-e325-11ce-bfc1-08002be10318}}\{i:D4}");
-                        if (key != null)
-                        {
-                            string desc = key.GetValue("DriverDesc")?.ToString() ?? "";
-                            if (!string.IsNullOrWhiteSpace(desc) && !desc.Contains("spacedesk", StringComparison.OrdinalIgnoreCase))
-                            {
-                                if (desc.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ||
-                                    desc.Contains("GeForce", StringComparison.OrdinalIgnoreCase) ||
-                                    desc.Contains("RTX", StringComparison.OrdinalIgnoreCase) ||
-                                    desc.Contains("Radeon", StringComparison.OrdinalIgnoreCase) ||
-                                    desc.Contains("Arc", StringComparison.OrdinalIgnoreCase))
-                                {
-                                    _cachedGpuName = desc;
-                                    return _cachedGpuName;
-                                }
-                            }
-                        }
-                    }
-                    catch { }
-                }
-
-                // 2. WMI Win32_VideoController fallback
-                using var searcher = new ManagementObjectSearcher("root\\cimv2", "SELECT Name FROM Win32_VideoController");
-                foreach (ManagementObject obj in searcher.Get())
-                {
-                    using (obj)
-                    {
-                        string name = obj["Name"]?.ToString() ?? "";
-                        if (!string.IsNullOrWhiteSpace(name))
-                        {
-                            if (name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ||
-                                name.Contains("GeForce", StringComparison.OrdinalIgnoreCase) ||
-                                name.Contains("Radeon", StringComparison.OrdinalIgnoreCase) ||
-                                name.Contains("Arc", StringComparison.OrdinalIgnoreCase))
-                            {
-                                _cachedGpuName = name;
-                                return _cachedGpuName;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        catch { }
-        return null;
     }
 
     private double? GetAcpiThermalZoneTemperatureC()

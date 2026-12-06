@@ -30,7 +30,8 @@
     <AssemblyTitle>PC Watch</AssemblyTitle>
     <Description>Мониторинг ПК и ноутбука в реальном времени.</Description>
     <Copyright>Copyright © 2026 PC Watch</Copyright>
-    <Version>2.4.3</Version>
+    <Version>2.4.4-beta.1</Version>
+    <!-- Keep this beta eligible for the stable 2.4.4 update. -->
     <AssemblyVersion>2.4.3.0</AssemblyVersion>
     <FileVersion>2.4.3.0</FileVersion>
 
