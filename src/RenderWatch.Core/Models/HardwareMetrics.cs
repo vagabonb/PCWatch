@@ -69,7 +69,8 @@ public class HardwareMetrics
     public string CpuUsageDisplay => CpuUsagePercent.HasValue ? $"{Math.Round(CpuUsagePercent.Value).ToString("F0", CultureInfo.InvariantCulture)}%" : "Недоступно";
     public string CpuTempDisplay => CpuTemperatureC.HasValue && CpuTemperatureC.Value > 5.0 ? $"{CpuTemperatureC.Value.ToString("F0", CultureInfo.InvariantCulture)}°C" : "Недоступно";
     public string CpuClockDisplay => CpuFrequencyGhz.HasValue ? $"{CpuFrequencyGhz.Value.ToString("F2", CultureInfo.InvariantCulture)} ГГц" : "Недоступно";
-    public string CpuPowerDisplay => CpuPowerWatts.HasValue && CpuPowerWatts.Value > 1.0 ? $"{CpuPowerWatts.Value.ToString("F1", CultureInfo.InvariantCulture)} Вт" : "Недоступно";
+    public string CpuPowerDisplay => !CpuPowerIsEstimated && CpuPowerWatts is > 0 and < double.PositiveInfinity
+        ? $"{CpuPowerWatts.Value.ToString("F1", CultureInfo.InvariantCulture)} Вт" : "Недоступно";
 
     public string GpuUsageDisplay => GpuUsagePercent.HasValue ? $"{Math.Round(GpuUsagePercent.Value).ToString("F0", CultureInfo.InvariantCulture)}%" : "Недоступно";
     public string GpuTempDisplay => GpuTemperatureC.HasValue ? $"{GpuTemperatureC.Value.ToString("F0", CultureInfo.InvariantCulture)}°C" : "Недоступно";

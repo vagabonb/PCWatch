@@ -120,7 +120,7 @@ public class LibreHardwareProvider : IHardwareMonitor
             double? ryzenApuTemp = null;
             double? motherboardCpuTemp = null;
 
-            double? directCpuPower = null;
+            double? packagePower = null, corePower = null;
             double? intelIgpuPower = null;
             double? ryzenApuPower = null;
             double? cpuCoreAvgClockMhz = null;
@@ -241,28 +241,26 @@ public class LibreHardwareProvider : IHardwareMonitor
                                 anyCpuTemp ??= val;
                             }
                         }
-                        else if (sensor.SensorType == SensorType.Power && sensor.Value.HasValue && sensor.Value.Value > 1.0)
+                        else if (sensor.SensorType == SensorType.Power && sensor.Value is > 0 and < float.PositiveInfinity)
                         {
                             var sName = sensor.Name;
                             if (sName.Equals("CPU Platform", StringComparison.OrdinalIgnoreCase))
                             {
-                                if (float.IsFinite(sensor.Value.Value))
-                                    metrics.PlatformPowerWatts ??= sensor.Value.Value;
+                                metrics.PlatformPowerWatts ??= sensor.Value.Value;
                                 continue;
                             }
 
                             if (sName.Contains("Package", StringComparison.OrdinalIgnoreCase) ||
-                                sName.Contains("CPU", StringComparison.OrdinalIgnoreCase) ||
-                                sName.Contains("SMU", StringComparison.OrdinalIgnoreCase) ||
-                                sName.Contains("Core", StringComparison.OrdinalIgnoreCase) ||
-                                sName.Contains("IA", StringComparison.OrdinalIgnoreCase) ||
-                                sName.Contains("Total", StringComparison.OrdinalIgnoreCase))
+                                sName.Equals("CPU", StringComparison.OrdinalIgnoreCase) ||
+                                sName.StartsWith("CPU Total", StringComparison.OrdinalIgnoreCase) ||
+                                sName.StartsWith("CPU PPT", StringComparison.OrdinalIgnoreCase))
                             {
-                                directCpuPower ??= sensor.Value.Value;
+                                packagePower ??= sensor.Value.Value;
                             }
-                            else if (!directCpuPower.HasValue)
+                            else if (sName.Equals("CPU Cores", StringComparison.OrdinalIgnoreCase) ||
+                                     sName.Equals("CPU IA Cores", StringComparison.OrdinalIgnoreCase))
                             {
-                                directCpuPower = sensor.Value.Value;
+                                corePower ??= sensor.Value.Value;
                             }
                         }
                         else if (sensor.SensorType == SensorType.Clock && sensor.Value.HasValue && sensor.Value.Value > 300.0)
@@ -607,8 +605,8 @@ public class LibreHardwareProvider : IHardwareMonitor
             }
 
             // Assign CPU Power strictly from CPU package/core power sensors (never GPU):
-            var finalPower = directCpuPower;
-            if (finalPower.HasValue && finalPower.Value > 1.0)
+            var finalPower = packagePower ?? corePower;
+            if (finalPower.HasValue)
             {
                 metrics.CpuPowerWatts = Math.Round(finalPower.Value, 1);
             }
@@ -646,17 +644,8 @@ public class LibreHardwareProvider : IHardwareMonitor
             {
                 metrics.GpuTemperatureC = Math.Round(chosenTemp.Value, 0);
             }
-            if (chosenClock.HasValue)
-            {
-                double clk = chosenClock.Value;
-                double pwr = chosenPower.GetValueOrDefault(0);
-                double lod = chosenLoad.GetValueOrDefault(0);
-                if (clk >= 1800.0 && lod < 2.0 && pwr <= 5.0)
-                {
-                    clk = 210.0;
-                }
-                metrics.GpuClockMhz = Math.Round(clk, 0);
-            }
+            if (chosenClock is > 0 and < double.PositiveInfinity)
+                metrics.GpuClockMhz = Math.Round(chosenClock.Value, 0);
             if (chosenPower.HasValue)
             {
                 metrics.GpuPowerWatts = Math.Round(chosenPower.Value, 1);

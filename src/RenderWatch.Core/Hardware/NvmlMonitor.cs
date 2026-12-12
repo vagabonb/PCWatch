@@ -90,9 +90,6 @@ public class NvmlMonitor : IHardwareMonitor
         [DllImport(NvmlDll, EntryPoint = "nvmlDeviceGetPowerUsage")]
         public static extern NvmlReturn DeviceGetPowerUsage(IntPtr device, out uint powerMilliWatts);
 
-        [DllImport(NvmlDll, EntryPoint = "nvmlDeviceGetPerformanceState")]
-        public static extern NvmlReturn DeviceGetPerformanceState(IntPtr device, out uint pState);
-
         [DllImport(NvmlDll, EntryPoint = "nvmlDeviceGetNumFans")]
         public static extern NvmlReturn DeviceGetNumFans(IntPtr device, out uint numFans);
 
@@ -277,28 +274,7 @@ public class NvmlMonitor : IHardwareMonitor
         }
 
         if (clockRead && clockMhz > 0)
-        {
-            // Sanity check for mobile Optimus / low-power P-State sleep:
-            // On NVIDIA laptops (e.g. RTX 4070 Laptop), when the GPU is in deep idle / RTD3 sleep
-            // drawing ~1.2W with 0% load, the hardware PLL is powered off, and nvmlDeviceGetClockInfo
-            // frequently returns the static VBIOS Boost clock target (2175 MHz).
-            // If the GPU is in idle P-State (P8/P5/P15) or drawing <= 5W with 0% load,
-            // the true operating clock is the base idle clock (~210 MHz).
-            uint pState = 0;
-            bool hasPState = ReadSucceeded(Imports.DeviceGetPerformanceState(_deviceHandle, out pState));
-
-            double watts = metrics.GpuPowerWatts.GetValueOrDefault(0);
-            double usage = metrics.GpuUsagePercent.GetValueOrDefault(0);
-
-            if (clockMhz >= 1800 && (usage < 2.0 && watts <= 5.0 || (hasPState && pState >= 8)))
-            {
-                metrics.GpuClockMhz = 210;
-            }
-            else
-            {
-                metrics.GpuClockMhz = clockMhz;
-            }
-        }
+            metrics.GpuClockMhz = clockMhz;
 
         // 6. Fan Speed & Fans Count (Real physical hardware tachometers)
         if (ReadSucceeded(Imports.DeviceGetNumFans(_deviceHandle, out uint numFans)) && numFans > 0)

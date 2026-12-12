@@ -59,7 +59,7 @@ public static class StartupManager
         {
             var psi = new ProcessStartInfo
             {
-                FileName = "schtasks.exe",
+                FileName = Path.Combine(Environment.SystemDirectory, "schtasks.exe"),
                 Arguments = $"/query /tn \"{TaskName}\"",
                 CreateNoWindow = true,
                 UseShellExecute = false,
@@ -68,8 +68,7 @@ public static class StartupManager
             };
             using var proc = Process.Start(psi);
             if (proc == null) return false;
-            proc.WaitForExit(2000);
-            return proc.ExitCode == 0;
+            return proc.WaitForExit(2000) && proc.ExitCode == 0;
         }
         catch
         {
@@ -147,7 +146,7 @@ public static class StartupManager
         {
             var psi = new ProcessStartInfo
             {
-                FileName = "schtasks.exe",
+                FileName = Path.Combine(Environment.SystemDirectory, "schtasks.exe"),
                 Arguments = $"/delete /tn \"{TaskName}\" /f",
                 CreateNoWindow = true,
                 UseShellExecute = false,

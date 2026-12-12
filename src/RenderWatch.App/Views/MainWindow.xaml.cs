@@ -323,6 +323,7 @@ public partial class MainWindow : Window
         EndCompactMode();
         _notchWindow?.Stop();
         _taskbarStripWindow?.Stop();
+        _viewModel.IsMinimized = false;
         Hide();
         if (_microWindow == null)
         {
@@ -330,11 +331,7 @@ public partial class MainWindow : Window
                 _viewModel,
                 restoreAction: () => RestoreFromMicroWindow(),
                 hideToTrayAction: () => HideToTray(),
-                exitAction: () =>
-                {
-                    _viewModel.Settings.CloseToTray = false;
-                    Close();
-                }
+                exitAction: Close
             );
         }
 
@@ -359,6 +356,7 @@ public partial class MainWindow : Window
         EndCompactMode();
         _notchWindow?.Stop();
         _microWindow?.Hide();
+        _viewModel.IsMinimized = false;
         Hide();
         if (_taskbarStripWindow == null)
         {
@@ -366,11 +364,7 @@ public partial class MainWindow : Window
                 _viewModel,
                 restoreAction: () => RestoreFromTaskbarStrip(),
                 hideToTrayAction: () => HideToTray(),
-                exitAction: () =>
-                {
-                    _viewModel.Settings.CloseToTray = false;
-                    Close();
-                }
+                exitAction: Close
             );
         }
 

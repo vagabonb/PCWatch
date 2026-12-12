@@ -245,7 +245,10 @@ public class MetricGraphControl : FrameworkElement
 
         var pointsList = PointsSource as IList<double> ?? PointsSource?.ToList();
         int count = pointsList?.Count ?? 0;
-        bool hasCurrentSample = count > 0 && double.IsFinite(pointsList![count - 1]);
+        var continuousHistory = pointsList as ContinuousChartHistory;
+        double latest = count > 0 ? pointsList![count - 1] : double.NaN;
+        if (!double.IsFinite(latest) && continuousHistory != null)
+            latest = continuousHistory.LastSampleBefore(count);
         int cap = Math.Max(2, Capacity);
         int startIndex = Math.Max(0, count - cap);
         double paddingH = mini ? 8 : IsFlat ? 0 : 14;
@@ -263,7 +266,7 @@ public class MetricGraphControl : FrameworkElement
 
         string reading = CurrentValueText;
         if (string.IsNullOrWhiteSpace(reading))
-            reading = hasCurrentSample ? $"{pointsList![count - 1] / divisor:F1} {unit.Trim()}" : "—";
+            reading = double.IsFinite(latest) ? $"{latest / divisor:F1} {unit.Trim()}" : "—";
         double valueFontSize = mini ? 12 : flatChart ? (IsTransferRate ? 17 : 21) : IsTransferRate ? 16 : 20;
         var valueTypeface = IsFlat ? ValueTypeface : BlackValueTypeface;
         var value = FormatText(reading, valueFontSize, TextWhiteBrush, valueTypeface);
@@ -388,8 +391,7 @@ public class MetricGraphControl : FrameworkElement
         var lineGeom = new StreamGeometry();
         var fillGeom = new StreamGeometry();
 
-        // Keep the trace moving through missing GPU samples without changing the statistics above.
-        var continuousHistory = pointsList as ContinuousChartHistory;
+        // Continue the trace across missing readings without counting them in the statistics.
         double lastSample = continuousHistory?.LastSampleBefore(startIndex) ?? double.NaN;
         Point lastPoint = default;
         using (var lineCtx = lineGeom.Open())
@@ -442,7 +444,7 @@ public class MetricGraphControl : FrameworkElement
         dc.DrawGeometry(null, IsFlat ? LinePen : BlackTracePen, lineGeom);
         dc.Pop();
 
-        if (!hasCurrentSample) return;
+        if (!double.IsFinite(latest)) return;
         if (!IsFlat)
             dc.DrawEllipse(EndpointHaloBrush, null, lastPoint, mini ? 3 : 4.6, mini ? 3 : 4.6);
 

@@ -90,40 +90,7 @@ public class DashboardViewModel : ViewModelBase
 
     private void RefreshSystemPower()
     {
-        static bool IsUsable(double? value) => value is double watts && double.IsFinite(watts) && watts > 0;
-
-        var metrics = _powerMetrics;
-        double? cpu = metrics?.CpuPowerIsEstimated == false && IsUsable(metrics.CpuPowerWatts)
-            ? metrics.CpuPowerWatts
-            : null;
-        double? gpu = metrics != null && (!metrics.GpuPowerIsIntegrated || !cpu.HasValue) && IsUsable(metrics.GpuPowerWatts)
-            ? metrics.GpuPowerWatts
-            : null;
-
-        (double? Watts, string Caption, string Hint) power = (Battery.Reading, metrics) switch
-        {
-            ({ Mode: BatteryMode.OnBattery, Watts: var watts }, _) when IsUsable(watts) =>
-                (watts, "Расход", "Мощность, которую ноутбук берёт из аккумулятора."),
-            (_, { PowerSupplyOutputWatts: var watts }) when IsUsable(watts) =>
-                (watts, "Расход", "Мощность, которую блок питания отдаёт комплектующим."),
-            ({ Mode: BatteryMode.Charging, Watts: var watts }, _) when IsUsable(watts) && (cpu.HasValue || gpu.HasValue) =>
-                (watts + cpu.GetValueOrDefault() + gpu.GetValueOrDefault(), "От адаптера",
-                    cpu.HasValue && gpu.HasValue
-                        ? "Учтены процессор, дискретная видеокарта и зарядка аккумулятора."
-                        : cpu.HasValue
-                            ? "Учтены процессор и зарядка аккумулятора."
-                            : "Учтены видеокарта и зарядка аккумулятора."),
-            (_, { PlatformPowerWatts: var watts }) when IsUsable(watts) =>
-                (watts, "Платформа", "Показания аппаратного датчика CPU Platform. Охват датчика зависит от модели ноутбука или ПК."),
-            ({ Mode: BatteryMode.Charging, Watts: var watts }, _) when IsUsable(watts) =>
-                (watts, "От адаптера", "Доступно только измерение мощности, которую получает аккумулятор."),
-            _ when cpu.HasValue && gpu.HasValue =>
-                (cpu + gpu, "CPU + GPU", "Сумма показаний процессора и дискретной видеокарты."),
-            _ when cpu.HasValue => (cpu, "CPU", "Мощность по датчику процессора."),
-            _ when gpu.HasValue => (gpu, "GPU", "Мощность по датчику видеокарты."),
-            _ => (null, "Расход", "Доступные датчики не сообщают мощность.")
-        };
-
+        var power = SystemPowerReading.Calculate(_powerMetrics, GpuReadings, Battery.Reading);
         SetField(ref _systemPowerText, FormatPowerReadout(power.Watts), nameof(SystemPowerText));
         SetField(ref _systemPowerCaption, power.Caption, nameof(SystemPowerCaption));
         SetField(ref _systemPowerHint, power.Hint, nameof(SystemPowerHint));

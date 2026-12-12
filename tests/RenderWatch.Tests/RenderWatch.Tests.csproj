@@ -21,8 +21,10 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\RenderWatch.Core\RenderWatch.Core.csproj" />
     <Compile Include="..\..\src\RenderWatch.App\Services\BatteryMonitor.cs" Link="BatteryMonitor.cs" />
+    <Compile Include="..\..\src\RenderWatch.App\Services\PortableUpdateWorker.cs" Link="PortableUpdateWorker.cs" />
     <Compile Include="..\..\src\RenderWatch.App\Services\BatteryRuntimeEstimator.cs" Link="BatteryRuntimeEstimator.cs" />
     <Compile Include="..\..\src\RenderWatch.App\ViewModels\GpuDisplayReadings.cs" Link="GpuDisplayReadings.cs" />
+    <Compile Include="..\..\src\RenderWatch.App\ViewModels\SystemPowerReading.cs" Link="SystemPowerReading.cs" />
     <Compile Include="..\..\src\RenderWatch.App\ViewModels\ContinuousChartHistory.cs" Link="ContinuousChartHistory.cs" />
   </ItemGroup>
 

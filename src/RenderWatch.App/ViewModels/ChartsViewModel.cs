@@ -14,11 +14,11 @@ public class ChartsViewModel : ViewModelBase
     private AppSettings? _settings;
     private ISettingsManager? _settingsManager;
 
-    public ObservableCollection<double> CpuHistory { get; } = new();
+    public ObservableCollection<double> CpuHistory { get; } = new ContinuousChartHistory();
     public ObservableCollection<double> GpuHistory { get; } = new ContinuousChartHistory();
-    public ObservableCollection<double> CpuTempHistory { get; } = new();
+    public ObservableCollection<double> CpuTempHistory { get; } = new ContinuousChartHistory();
     public ObservableCollection<double> GpuTempHistory { get; } = new ContinuousChartHistory();
-    public ObservableCollection<double> RamHistory { get; } = new();
+    public ObservableCollection<double> RamHistory { get; } = new ContinuousChartHistory();
     public ObservableCollection<double> VramHistory { get; } = new ContinuousChartHistory();
 
     public int SelectedMetricTab
@@ -103,12 +103,12 @@ public class ChartsViewModel : ViewModelBase
 
     public void AddPoints(double? cpu, double? gpu, double? cpuTemp, double? gpuTemp, double? ram, double? vram)
     {
-        AddPoint(CpuHistory, cpu ?? 0);
-        AddPoint(GpuHistory, gpu ?? double.NaN);
-        AddPoint(CpuTempHistory, cpuTemp ?? 0);
-        AddPoint(GpuTempHistory, gpuTemp ?? double.NaN);
-        AddPoint(RamHistory, ram ?? 0);
-        AddPoint(VramHistory, vram ?? double.NaN);
+        AddPoint(CpuHistory, cpu);
+        AddPoint(GpuHistory, gpu);
+        AddPoint(CpuTempHistory, cpuTemp);
+        AddPoint(GpuTempHistory, gpuTemp);
+        AddPoint(RamHistory, ram);
+        AddPoint(VramHistory, vram);
     }
 
     internal void ClearGpuHistory()
@@ -118,9 +118,9 @@ public class ChartsViewModel : ViewModelBase
         VramHistory.Clear();
     }
 
-    private void AddPoint(ObservableCollection<double> collection, double val)
+    private void AddPoint(ObservableCollection<double> collection, double? val)
     {
-        collection.Add(val);
+        collection.Add(val ?? double.NaN);
         while (collection.Count > _graphCapacity && collection.Count > 0)
         {
             collection.RemoveAt(0);

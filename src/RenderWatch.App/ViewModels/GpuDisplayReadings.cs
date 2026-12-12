@@ -18,7 +18,11 @@ internal sealed class GpuDisplayReadings
         if (sample.GpuTemperatureC > 5)
             Current.GpuTemperatureC = Valid(sample.GpuTemperatureC) ?? Current.GpuTemperatureC;
         Current.GpuClockMhz = Valid(sample.GpuClockMhz) ?? Current.GpuClockMhz;
-        Current.GpuPowerWatts = Valid(sample.GpuPowerWatts) ?? Current.GpuPowerWatts;
+        if (Valid(sample.GpuPowerWatts) is double watts)
+        {
+            Current.GpuPowerWatts = watts;
+            Current.GpuPowerIsIntegrated = sample.GpuPowerIsIntegrated;
+        }
         Current.VramUsedGb = Valid(sample.VramUsedGb) ?? Current.VramUsedGb;
         Current.VramAvailableGb = Valid(sample.VramAvailableGb) ?? Current.VramAvailableGb;
         Current.VramTotalGb = Valid(sample.VramTotalGb) ?? Current.VramTotalGb;

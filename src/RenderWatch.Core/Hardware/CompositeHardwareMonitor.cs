@@ -26,8 +26,7 @@ public class CompositeHardwareMonitor : IHardwareMonitor
     private bool _discardNvmlSample;
     private readonly LaptopFanSampler _laptopFans = new(OemLaptopFanMonitor.ProbeLaptopFans);
     private bool _isMobileSystem;
-    private int _acpiProbeFailCount = 0;
-    private DateTime _lastAcpiProbeTime = DateTime.MinValue;
+    private readonly AcpiTemperatureFallback _acpi = new();
     private string? _cachedMotherboardProduct;
     private string? _cachedCpuName;
 
@@ -171,7 +170,7 @@ public class CompositeHardwareMonitor : IHardwareMonitor
                     sources.Add("LHM-Max");
                 }
 
-                if (lhmMetrics.CpuPowerWatts.HasValue && lhmMetrics.CpuPowerWatts.Value > 1.0)
+                if (lhmMetrics.CpuPowerWatts is > 0 and < double.PositiveInfinity)
                 {
                     result.CpuPowerWatts = lhmMetrics.CpuPowerWatts;
                 }
@@ -352,7 +351,7 @@ public class CompositeHardwareMonitor : IHardwareMonitor
         {
             try
             {
-                var acpiTemp = GetAcpiThermalZoneTemperatureC();
+                var acpiTemp = _acpi.Read(Environment.TickCount64, ReadAcpiZones);
                 if (acpiTemp.HasValue && acpiTemp.Value >= 10.0 && acpiTemp.Value <= 115.0)
                 {
                     result.CpuTemperatureC = Math.Round(acpiTemp.Value, 0);
@@ -360,32 +359,6 @@ public class CompositeHardwareMonitor : IHardwareMonitor
                 }
             }
             catch { }
-        }
-
-        // 6. Fallback for CPU Power if hardware sensor not exposed by BIOS
-        if (!result.CpuPowerWatts.HasValue && result.CpuUsagePercent.HasValue)
-        {
-            double baseWatts = _isMobileSystem ? 8.0 : 28.0;
-            double maxWatts = _isMobileSystem ? 45.0 : 170.0;
-            double loadFraction = Math.Clamp(result.CpuUsagePercent.Value / 100.0, 0.0, 1.0);
-            result.CpuPowerWatts = Math.Round(baseWatts + (loadFraction * (maxWatts - baseWatts)), 1);
-            result.CpuPowerIsEstimated = true;
-        }
-
-
-
-        // Final sanity check for GPU clock:
-        // If GPU is in low-power idle / Optimus sleep (usage < 2% and power <= 5W),
-        // any reading >= 1800 MHz is a phantom VBIOS boost target returned by a sleeping PLL.
-        // True idle clock for modern NVIDIA / AMD GPUs is ~210 MHz.
-        if (result.GpuClockMhz.HasValue && result.GpuClockMhz.Value >= 1800)
-        {
-            double pwr = result.GpuPowerWatts.GetValueOrDefault(0);
-            double lod = result.GpuUsagePercent.GetValueOrDefault(0);
-            if (lod < 2.0 && pwr <= 5.0)
-            {
-                result.GpuClockMhz = 210;
-            }
         }
 
         result.SensorSourceDetails = string.Join(" + ", sources);
@@ -451,17 +424,8 @@ public class CompositeHardwareMonitor : IHardwareMonitor
         }
     }
 
-    private double? GetAcpiThermalZoneTemperatureC()
+    private static List<(string Name, double TempC, bool IsExplicitCpu)> ReadAcpiZones()
     {
-        // If ACPI thermal zones are unsupported on this laptop/motherboard, do not query WMI every second.
-        // Progressive throttling: 2 failures -> 60s, 5+ failures -> 300s (5 minutes).
-        // This stops COM/WMI allocations completely on Intel laptops.
-        double throttleSec = _acpiProbeFailCount >= 5 ? 300.0 : (_acpiProbeFailCount >= 2 ? 60.0 : 0.0);
-        if (throttleSec > 0 && (DateTime.Now - _lastAcpiProbeTime).TotalSeconds < throttleSec)
-        {
-            return null;
-        }
-
         var candidateZones = new List<(string Name, double TempC, bool IsExplicitCpu)>();
 
         static bool IsExplicitCpuName(string name) =>
@@ -599,43 +563,7 @@ public class CompositeHardwareMonitor : IHardwareMonitor
         }
         catch { }
 
-        if (candidateZones.Count == 0)
-        {
-            _acpiProbeFailCount++;
-            _lastAcpiProbeTime = DateTime.Now;
-            return null;
-        }
-
-        _acpiProbeFailCount = 0;
-
-        static bool IsDummyConstant(double temp)
-        {
-            // Reject hardcoded BIOS ACPI dummy constants: 27.85°C (3010 dK / 28°C), 25.0°C (2980 dK), 16.85°C (2900 dK)
-            return Math.Abs(temp - 27.85) < 0.25 ||
-                   Math.Abs(temp - 28.0) < 0.1 ||
-                   Math.Abs(temp - 25.0) < 0.1 ||
-                   temp < 25.0;
-        }
-
-        // Selection algorithm:
-        // A) If any zone explicitly names CPU, pick the highest valid non-dummy reading
-        var explicitCpu = candidateZones.Where(z => z.IsExplicitCpu && !IsDummyConstant(z.TempC)).ToList();
-        if (explicitCpu.Count > 0)
-        {
-            return Math.Round(explicitCpu.Max(z => z.TempC), 0);
-        }
-
-        // B) For generic zones without explicit CPU names, ignore dummy ambient constants
-        var realisticZones = candidateZones
-            .Where(z => !IsDummyConstant(z.TempC) && z.TempC >= 28.5)
-            .ToList();
-
-        if (realisticZones.Count > 0)
-        {
-            return Math.Round(realisticZones.Max(z => z.TempC), 0);
-        }
-
-        return null;
+        return candidateZones;
     }
 
     private static bool DetectIfMobileSystem()

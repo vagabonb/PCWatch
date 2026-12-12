@@ -215,7 +215,11 @@ public class MainViewModel : ViewModelBase, IDisposable
     public bool IsMinimized
     {
         get => _isMinimized;
-        set => SetField(ref _isMinimized, value);
+        set
+        {
+            if (SetField(ref _isMinimized, value) && !value && _monitoringWake.CurrentCount == 0)
+                _monitoringWake.Release();
+        }
     }
 
     public string ToastTitle
@@ -257,44 +261,54 @@ public class MainViewModel : ViewModelBase, IDisposable
         get => _startWithWindows;
         set
         {
-            if (SetField(ref _startWithWindows, value))
-            {
-                OnPropertyChanged(nameof(IsAutostartDisabled));
-                if (Dashboard != null && Dashboard.StartWithWindows != value)
-                {
-                    Dashboard.StartWithWindows = value;
-                }
-                if (Settings != null && Settings.StartWithWindows != value)
-                {
-                    Settings.StartWithWindows = value;
-                }
-                _settings.StartWithWindows = value;
-                if (AreSettingsLoaded) _ = UpdateAutostartAsync(value);
-                _ = SaveSettingsAsync();
-            }
+            _ = UpdateAutostartAsync(value);
         }
+    }
+
+    private void ShowAutostartState(bool enabled)
+    {
+        SetField(ref _startWithWindows, enabled, nameof(StartWithWindows));
+        OnPropertyChanged(nameof(IsAutostartDisabled));
+        Dashboard.StartWithWindows = enabled;
+    }
+
+    private void SyncAutostartState(bool enabled)
+    {
+        ShowAutostartState(enabled);
+        if (_settings.StartWithWindows == enabled) return;
+        Settings.StartWithWindows = enabled;
+        _ = SaveSettingsAsync();
     }
 
     private readonly SemaphoreSlim _autostartLock = new(1, 1);
 
-    private async Task UpdateAutostartAsync(bool enable)
+    private async Task<bool> UpdateAutostartAsync(bool enable)
     {
+        if (enable == StartWithWindows) return true;
+        ShowAutostartState(enable);
+        if (!AreSettingsLoaded) return false;
         await _autostartLock.WaitAsync();
-        bool success;
         try
         {
-            if (enable != StartWithWindows) return;
-            success = await Task.Run(() => StartupManager.SetAutostart(enable));
+            if (enable != StartWithWindows) return false;
+            bool actual = await Task.Run(() =>
+            {
+                StartupManager.SetAutostart(enable);
+                return StartupManager.IsAutostartEnabled();
+            });
+            if (enable != StartWithWindows) return false;
+            SyncAutostartState(actual);
+            if (actual != enable)
+            {
+                ToastTitle = "Автозапуск";
+                ToastMessage = "Не удалось изменить автозапуск Windows. Проверьте права и настройки планировщика задач.";
+                IsToastVisible = true;
+            }
+            return actual == enable;
         }
         finally
         {
             _autostartLock.Release();
-        }
-        if (!success)
-        {
-            ToastTitle = "Автозапуск";
-            ToastMessage = "Не удалось изменить автозапуск Windows. Проверьте права и настройки планировщика задач.";
-            IsToastVisible = true;
         }
     }
     public bool IsAutostartDisabled => !StartWithWindows;
@@ -472,7 +486,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         RefreshNotchReadings();
         History = new HistoryViewModel(historyRepository);
         Launcher = new LauncherViewModel(launcher, settingsManager);
-        Settings = new SettingsViewModel(settingsManager);
+        Settings = new SettingsViewModel(settingsManager, UpdateAutostartAsync);
 
         _currentView = Dashboard;
         _activeTabIndex = 0;
@@ -558,18 +572,8 @@ public class MainViewModel : ViewModelBase, IDisposable
         IsTaskbarStripLightMode = _settings.IsTaskbarStripLightMode;
 
         // Read the existing task at startup. Only an explicit user action changes its executable.
-        _startWithWindows = _settings.StartWithWindows || isOsAutostart;
-        if (_startWithWindows != _settings.StartWithWindows)
-        {
-            _settings.StartWithWindows = _startWithWindows;
-            _ = SaveSettingsAsync();
-        }
-        OnPropertyChanged(nameof(StartWithWindows));
-        OnPropertyChanged(nameof(IsAutostartDisabled));
-        Dashboard.StartWithWindows = _startWithWindows;
-        Settings.StartWithWindows = _startWithWindows;
-
         Settings.Load(_settings);
+        SyncAutostartState(isOsAutostart);
         Charts.Initialize(_settings, _settingsManager);
 
         AvailableProfiles.Clear();
@@ -707,7 +711,8 @@ public class MainViewModel : ViewModelBase, IDisposable
 
     private async Task MonitoringLoopAsync(CancellationToken token)
     {
-        long nextWorkingSetTrim = Environment.TickCount64 + 3_000;
+        // Trim once after initialization, never periodically during monitoring.
+        long startupTrimAt = Environment.TickCount64 + 3_000;
         while (!token.IsCancellationRequested)
         {
             try
@@ -785,11 +790,10 @@ public class MainViewModel : ViewModelBase, IDisposable
                     ? _settings.PollingIntervalBackgroundSec
                     : _currentPollingIntervalSec;
 
-                long now = Environment.TickCount64;
-                if (now >= nextWorkingSetTrim)
+                if (Environment.TickCount64 >= startupTrimAt)
                 {
+                    startupTrimAt = long.MaxValue;
                     Utils.MemoryOptimizer.TrimWorkingSet();
-                    nextWorkingSetTrim = now + 30_000;
                 }
 
                 int delayMs = (int)(intervalSec * 1000);

@@ -8,6 +8,7 @@ namespace RenderWatch.App.ViewModels;
 public class SettingsViewModel : ViewModelBase
 {
     private readonly ISettingsManager _settingsManager;
+    private readonly Func<bool, Task<bool>> _setAutostart;
     private AppSettings _settings = new();
     private string _statusMessage = string.Empty;
 
@@ -137,9 +138,10 @@ public class SettingsViewModel : ViewModelBase
 
     public ICommand SaveCommand { get; }
 
-    public SettingsViewModel(ISettingsManager settingsManager)
+    public SettingsViewModel(ISettingsManager settingsManager, Func<bool, Task<bool>> setAutostart)
     {
         _settingsManager = settingsManager;
+        _setAutostart = setAutostart;
         SaveCommand = new RelayCommand(async () => await SaveAsync());
     }
 
@@ -153,8 +155,8 @@ public class SettingsViewModel : ViewModelBase
     public async Task SaveAsync()
     {
         CompositeHardwareMonitor.UserCoolingPreference = _settings.CoolingType;
-        _ = Task.Run(() => RenderWatch.App.Services.StartupManager.SetAutostart(_settings.StartWithWindows));
+        bool applied = await _setAutostart(StartWithWindows);
         await _settingsManager.SaveSettingsAsync(_settings);
-        StatusMessage = "Настройки успешно сохранены.";
+        StatusMessage = applied ? "Настройки успешно сохранены." : "Не удалось изменить автозапуск Windows.";
     }
 }

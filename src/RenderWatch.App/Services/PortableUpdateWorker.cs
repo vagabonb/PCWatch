@@ -83,7 +83,7 @@ internal static class PortableUpdateWorker
             WaitForParent(parentId, parentStart, target);
             if (UpdatePackage.ReadVersion(target) >= package.Version) return 0;
 
-            Install(target, cache, package, args[7]);
+            Install(target, cache, package, args[7], helper, RestartPrevious);
             return 0;
         }
         catch (Exception ex)
@@ -115,7 +115,13 @@ internal static class PortableUpdateWorker
         }
     }
 
-    private static void Install(string target, string cache, UpdatePackage package, string restartMode)
+    private static void RestartPrevious(string target, string restartMode)
+    {
+        using var previous = StartApplication(target, restartMode, RollbackArgument);
+    }
+
+    internal static void Install(string target, string cache, UpdatePackage package, string restartMode,
+        string helper, Action<string, string> restartPrevious)
     {
         string pending = PendingPath(cache);
         string staged = target + ".update-" + Guid.NewGuid().ToString("N");
@@ -150,8 +156,6 @@ internal static class PortableUpdateWorker
                     }
                 }
                 ReplaceFile(backup, target, null);
-                try { using var previous = StartApplication(target, restartMode, RollbackArgument); }
-                catch (Exception ex) { Log(cache, ex); }
                 throw;
             }
             finally { app?.Dispose(); }
@@ -160,7 +164,17 @@ internal static class PortableUpdateWorker
         }
         catch
         {
-            if (!File.Exists(target) && File.Exists(backup)) File.Move(backup, target);
+            // The helper is an exact copy of the requesting EXE. Never start an
+            // unrelated target or a stale backup after a failed replacement.
+            try
+            {
+                using var original = File.OpenRead(helper);
+                var previous = new UpdatePackage(UpdatePackage.ReadVersion(helper), original.Length,
+                    Convert.ToHexString(SHA256.HashData(original)));
+                if (!File.Exists(target) && previous.Matches(backup)) File.Move(backup, target);
+                if (previous.Matches(target)) restartPrevious(target, restartMode);
+            }
+            catch (Exception ex) { Log(cache, ex); }
             throw;
         }
         finally
